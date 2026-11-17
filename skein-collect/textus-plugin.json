@@ -6,45 +6,48 @@
   "description": "%description%",
   "license": "MIT",
   "engines": {
-    "textus": ">=1.3.0-beta.2"
+    "textus": ">=1.4.2"
   },
   "platforms": ["desktop", "ios"],
   "main": "host.js",
-  "permissions": ["editor.read"],
+  "permissions": ["files.read", "files.write"],
   "contributes": {
     "commands": [
       {
-        "command": "skein.collect.count",
-        "title": "%count%"
+        "command": "skein.collect.capture",
+        "title": "%capture%"
       }
     ],
     "menus": {
-      "app/plugins": [{ "command": "skein.collect.count" }]
-    },
-    "sidebarTabs": [
-      {
-        "id": "skein.collect.headings",
-        "title": "%headings%",
-        "type": "list"
-      }
-    ]
+      "app/plugins": [{ "command": "skein.collect.capture" }]
+    }
   },
   "l10n": {
     "en": {
-      "name": "Hello",
-      "description": "A first plugin: counts the words of the document in front, and lists its headings in the sidebar.",
-      "count": "Count Words",
-      "words": "{0} words",
-      "headings": "Headings",
-      "none": "This document has no headings yet."
+      "name": "Skein Collect",
+      "description": "The collect entry: one shortcut, one field, and the thought lands in the folder's inbox as a raw note.",
+      "capture": "Collect a Note",
+      "formTitle": "Collect a note",
+      "fieldLabel": "Thought",
+      "placeholder": "One line is enough - write it, collect it.",
+      "ok": "Collect",
+      "saved": "Collected: {0}",
+      "empty": "Nothing to collect.",
+      "noFolder": "Open a folder first - the note needs a place to land.",
+      "failed": "Collect failed: {0}"
     },
     "zh": {
-      "name": "你好",
-      "description": "第一个插件：数一数当前文档的字数，并在侧栏列出它的标题。",
-      "count": "统计字数",
-      "words": "{0} 个字",
-      "headings": "标题",
-      "none": "这篇文档还没有标题。"
+      "name": "Skein 收集",
+      "description": "收集入口：一个快捷键、一个输入框，想法落进文件夹的 inbox，成为一条原始笔记。",
+      "capture": "收集一条",
+      "formTitle": "收集一条",
+      "fieldLabel": "想法",
+      "placeholder": "一句话就够——写下，收走。",
+      "ok": "收下",
+      "saved": "已收进 inbox：{0}",
+      "empty": "没有内容可收集。",
+      "noFolder": "先打开一个文件夹，收集才有地方落。",
+      "failed": "收集失败：{0}"
     }
   }
 }
