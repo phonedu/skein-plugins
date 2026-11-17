@@ -63,10 +63,11 @@ function noteText(raw, id, now) {
 }
 
 /** Picks a free id (stat, then a fresh one, five tries) and creates the
- *  note. `create` fails when the file is there, so the stat keeps us off
- *  collisions without 1.7's `unique`. */
+ *  note. Paths are the open folder's own - relative, so with no folder
+ *  open `create` fails and the caller reports it. `create` fails when
+ *  the file is there, so the stat keeps us off collisions without 1.7's
+ *  `unique`. */
 async function putNote(raw) {
-  if (!(await textus.files.root())) throw new Error(t("noFolder"));
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const id = makeId(Date.now(), rand4);
     const path = notePath(id);

@@ -110,17 +110,20 @@ test("capture: cancelled or empty form writes nothing", async () => {
   assert.deepEqual(messages, ["empty"]);
 });
 
-test("capture: no open folder fails with the noFolder word, writes nothing", async () => {
+test("capture: a refusing backend (no folder open) reports failure, writes nothing", async () => {
   const created = [];
   const messages = [];
   const plugin = loadPlugin(DIR, {
     l10n: { t: (key, ...args) => [key, ...args].join("|") },
-    files: { root: async () => null, create: async (path) => void created.push(path) },
+    files: {
+      stat: async () => null,
+      create: async () => Promise.reject("no folder open"),
+    },
     ui: { form: async () => ({ text: "x" }), message: async (text) => void messages.push(text) },
   });
   await plugin.activate();
   await plugin.run("skein.collect.capture");
   assert.deepEqual(created, []);
   assert.equal(messages.length, 1);
-  assert.match(messages[0], /^failed\|.*noFolder/);
+  assert.match(messages[0], /^failed\|.*no folder open/);
 });

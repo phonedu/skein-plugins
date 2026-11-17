@@ -33,7 +33,6 @@
       "ok": "Collect",
       "saved": "Collected: {0}",
       "empty": "Nothing to collect.",
-      "noFolder": "Open a folder first - the note needs a place to land.",
       "failed": "Collect failed: {0}"
     },
     "zh": {
@@ -46,7 +45,6 @@
       "ok": "收下",
       "saved": "已收进 inbox：{0}",
       "empty": "没有内容可收集。",
-      "noFolder": "先打开一个文件夹，收集才有地方落。",
       "failed": "收集失败：{0}"
     }
   }
