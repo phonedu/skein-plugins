@@ -30,4 +30,6 @@ node --test host.test.mjs                                       # unit tests (st
 ```
 
 Load it in Textus: **Settings › Extensions › Plugins › Load a plugin
-folder…**, and pick this folder.
+folder…**, and pick this folder. For the fork's plugin e2e
+(e2e/collect-plugin.spec.ts), copy this folder into the checkout as
+plugins/skein.collect.
