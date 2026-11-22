@@ -5,7 +5,13 @@
 // and the sidebar list see the same cards and statuses. Drafts create a
 // file; proposals and transitions only use the pending queue; record_use
 // appends the usage log. None of them changes a status or confirms itself.
+//
+// Its own scope: the host concatenates this file with host.js into one
+// module function, so a second top-level `core`/`text`/`fail` would be a
+// SyntaxError there (the unit tests, which load the files separately, would
+// not see it).
 
+(function () {
 const core = exports.confirmCore;
 
 const RATE = {
@@ -493,3 +499,4 @@ function register(toolDeps) {
 }
 
 exports.tools = { register, searchNotes, readNote, resolveAssetsForTrigger };
+})();
