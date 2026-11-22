@@ -1277,6 +1277,17 @@ exports.activate = function (ctx) {
       }
       try {
         const id = await putNote(raw);
+        // Show the note that was just written: on the phone, Today would
+        // otherwise stay in front and the new capture would be out of reach.
+        try {
+          const relative = notePath(id);
+          const root = await textus.files?.root?.();
+          await textus.layout?.open?.(
+            root ? `${String(root).replace(/[\\/]$/, "")}/${relative}` : relative,
+          );
+        } catch {
+          // The note is saved whether or not the host can show it.
+        }
         await textus.ui.notice(t("saved", id));
       } catch (error) {
         await textus.ui.message(t("failed", String(error?.message ?? error)), {

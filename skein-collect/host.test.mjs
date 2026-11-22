@@ -36,6 +36,7 @@ test("noteText: shared front matter minus type, raw text as the body", () => {
 test("capture: trims the field and lands the note in inbox/", async () => {
   const created = [];
   const notices = [];
+  const opened = [];
   const plugin = loadPlugin(DIR, {
     l10n: { t: (key, ...args) => [key, ...args].join("|") },
     files: {
@@ -47,6 +48,7 @@ test("capture: trims the field and lands the note in inbox/", async () => {
       form: async () => ({ text: "  买一台除湿机  " }),
       notice: async (text) => void notices.push(text),
     },
+    layout: { open: async (path) => void opened.push(path) },
   });
   await plugin.activate();
   await plugin.run("skein.collect.capture");
@@ -56,6 +58,7 @@ test("capture: trims the field and lands the note in inbox/", async () => {
   assert.match(text, /title: "买一台除湿机"/);
   assert.match(text, /\n买一台除湿机\n$/);
   assert.equal(notices.length, 1);
+  assert.deepEqual(opened, ["C:/lib/" + path]);
 });
 
 test("capture: an occupied id is skipped, the next one is used", async () => {
