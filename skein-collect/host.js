@@ -973,6 +973,11 @@ let refreshAll = async () => {};
 
 exports.activate = function (ctx) {
   project = ctx.storage.project;
+  exports.tools?.register({
+    loadCards: loadAssetCards,
+    recordOf: cardRecord,
+    subscriptions: ctx.subscriptions,
+  });
   const list = textus.views.registerList("skein.collect.assets", {
     filterPlaceholder: t("assetFilter"),
     emptyText: t("assetEmpty"),

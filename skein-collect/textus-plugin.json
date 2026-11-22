@@ -1,7 +1,7 @@
 {
   "id": "skein.collect",
   "name": "%name%",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publisher": "skein",
   "description": "%description%",
   "license": "MIT",
@@ -12,10 +12,11 @@
     "desktop",
     "ios"
   ],
-  "main": ["confirm-core.js", "host.js"],
+  "main": ["confirm-core.js", "tools.js", "host.js"],
   "permissions": [
     "files.read",
     "files.write",
+    "ai.tools",
     "project.data"
   ],
   "contributes": {
@@ -65,6 +66,74 @@
         "id": "skein.collect.confirm",
         "title": "%confirmCenter%",
         "type": "webview"
+      }
+    ],
+    "aiTools": [
+      {
+        "name": "search_notes",
+        "description": "Search the asset library's cards by title, body or tags. Read-only; call it before answering about cards instead of guessing. Archived cards are left out unless statuses asks for them.",
+        "parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "query": { "type": "string", "maxLength": 200 },
+            "types": {
+              "type": "array",
+              "items": { "enum": ["task", "judgment", "asset"] }
+            },
+            "statuses": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "inbox",
+                  "active",
+                  "blocked",
+                  "done",
+                  "draft",
+                  "confirmed",
+                  "deprecated",
+                  "archived"
+                ]
+              }
+            },
+            "updatedAfter": { "type": "string" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 50 }
+          }
+        }
+      },
+      {
+        "name": "read_note",
+        "description": "Read one asset-library card in full: its front matter, body, evidence, outbound and inbound cards. Read-only. Ask for history only when the older snapshots matter.",
+        "parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id"],
+          "properties": {
+            "id": { "type": "string" },
+            "includeHistory": { "type": "boolean" }
+          }
+        }
+      },
+      {
+        "name": "resolve_assets_for_trigger",
+        "description": "List active assets whose trigger stage matches the current step, with their boundaries and reuse form. Read-only; it does not run an asset or change a status.",
+        "parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["stage"],
+          "properties": {
+            "stage": {
+              "enum": [
+                "before_delivery",
+                "during_task",
+                "after_result",
+                "on_demand"
+              ]
+            },
+            "taskType": { "type": "string" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 20 }
+          }
+        }
       }
     ]
   },

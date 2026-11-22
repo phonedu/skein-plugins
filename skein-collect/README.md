@@ -48,12 +48,30 @@ then waits in the confirm center.
   folder's `.textus/plugins/skein.collect/` (with an append-only
   `audit.jsonl`), so nothing about a card is stored outside the vault.
 
+## AI tools (D1c, read-only first)
+
+The plugin offers Textus AI three read-only tools, registered with
+`textus.ai.registerTool` and declared in the manifest:
+
+- **search_notes**: search the asset library by title, body or tags;
+  archived cards are excluded unless asked for.
+- **read_note**: the full card, its evidence, its outbound and inbound
+  cards, and optionally its `_history/` snapshots.
+- **resolve_assets_for_trigger**: active assets whose trigger stage
+  matches the current step, with their boundaries and reuse form.
+
+They return the Agent contract's `ToolResult` envelope as JSON, enforce
+the contract's limits and a per-minute rate limit, and never write a file.
+The four write tools (`create_draft`, `propose_patch`,
+`request_confirm`, `record_use`) come in the next slice; they will reuse
+the same pending queue and audit log as the confirm center.
+
 Part of the Skein fork's notes-agent line (D1's first slices). The raw
 notes' shape follows the fork's data model: stable `id`, `revision` for
 optimistic concurrency, `source_ids` for provenance. `confirm-core.js`
 holds the pure part - the front matter edited as text, the diff, the state
 machine and its gates, the labels, the pending rules; `host.js` does the
-file I/O and the dialogs.
+file I/O and the dialogs; `tools.js` holds the AI tool layer.
 
 ## Development
 
