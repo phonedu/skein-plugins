@@ -170,6 +170,52 @@ test("create_draft: the same requestId returns the same card", async () => {
   );
 });
 
+test("create_draft: a task with only an expected outcome is allowed", async () => {
+  const { plugin, files } = await pluginWith();
+  const result = await plugin.callTool("create_draft", {
+    type: "task",
+    title: "只写预期结果",
+    body: "",
+    sourceIds: [],
+    expectedOutcome: "两周内交付",
+    requestId: "req-create-expected",
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.data.status, "inbox");
+  assert.match(
+    files.get(`asset-library/${result.data.path}`),
+    /\nexpected_outcome: "两周内交付"\n/,
+  );
+});
+
+test("create_draft: no argument can make an active card", async () => {
+  const { plugin } = await pluginWith();
+  const result = await plugin.callTool("create_draft", {
+    type: "task",
+    title: "想直接激活",
+    body: "",
+    sourceIds: [],
+    status: "active",
+    requestId: "req-create-active",
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.data.status, "inbox");
+});
+
+test("create_draft: a source id that climbs out is PERMISSION_DENIED", async () => {
+  const { plugin, files } = await pluginWith();
+  const result = await plugin.callTool("create_draft", {
+    type: "judgment",
+    title: "越界的来源",
+    body: "",
+    sourceIds: ["../T-1"],
+    requestId: "req-create-outside",
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, "PERMISSION_DENIED");
+  assert.equal(files.size, CARDS.length);
+});
+
 test("propose_patch: a diff in the queue, no file touched", async () => {
   const { plugin, files } = await pluginWith();
   const before = files.get(A1.path);
@@ -202,6 +248,54 @@ test("propose_patch: a stale revision is REVISION_CONFLICT, no proposal", async 
   assert.equal(result.ok, false);
   assert.equal(result.error.code, "REVISION_CONFLICT");
   assert.deepEqual(await plugin.exports.readPending(), []);
+});
+
+test("propose_patch: a status field is refused, no proposal", async () => {
+  const { plugin } = await pluginWith();
+  const result = await plugin.callTool("propose_patch", {
+    id: "A-1",
+    expectedRevision: 3,
+    patches: [{ field: "status", after: "archived" }],
+    rationale: "想直接归档",
+    requestId: "req-patch-status",
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, "VALIDATION_FAILED");
+  assert.deepEqual(await plugin.exports.readPending(), []);
+});
+
+test("propose_patch: boundary children diff by field, not as a block", async () => {
+  const { plugin } = await pluginWith();
+  const result = await plugin.callTool("propose_patch", {
+    id: "A-1",
+    expectedRevision: 3,
+    patches: [
+      { field: "boundary_applies", after: ["周期 ≥ 20 天"] },
+      { field: "boundary_counterexample", after: "15 天项目延期 3 天" },
+    ],
+    rationale: "边界更准确",
+    requestId: "req-patch-boundary",
+  });
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.match(result.data.diff, /-    - "周期 ≥ 15 天"/);
+  assert.match(result.data.diff, /\+    - "周期 ≥ 20 天"/);
+  assert.match(result.data.diff, /\+  counterexample: "15 天项目延期 3 天"/);
+  assert.match(result.data.diff, /^\s{3}fails_when:$/m);
+  assert.match(result.data.diff, /^\s{5}- "需求方未定稿"$/m);
+  assert.doesNotMatch(result.data.diff, /^-boundary:/m);
+});
+
+test("propose_patch: an id that climbs out is PERMISSION_DENIED", async () => {
+  const { plugin } = await pluginWith();
+  const result = await plugin.callTool("propose_patch", {
+    id: "../../A-1",
+    expectedRevision: 3,
+    patches: [{ field: "title", after: "x" }],
+    rationale: "x",
+    requestId: "req-patch-outside",
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, "PERMISSION_DENIED");
 });
 
 test("request_confirm: pending only, the card keeps its status", async () => {

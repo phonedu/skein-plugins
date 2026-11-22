@@ -44,6 +44,21 @@ let deps = null;
 const text = (value) => String(value ?? "").trim();
 const list = (value) =>
   Array.isArray(value) ? value.filter((item) => text(item)) : [];
+// A card reference may be an id or a library-relative path. Anything that
+// could climb out of the library is refused before it reaches files.
+const safeRef = (value, label) => {
+  const ref = text(value);
+  if (!ref) throw fail("VALIDATION_FAILED", `${label} is required`);
+  if (
+    ref.includes("..") ||
+    ref.includes("\0") ||
+    ref.startsWith("/") ||
+    ref.startsWith("\\") ||
+    /^[A-Za-z]:/.test(ref)
+  )
+    throw fail("PERMISSION_DENIED", `${label} is outside the asset library`);
+  return ref;
+};
 const fail = (code, detail) => {
   const error = new Error(detail || code);
   error.code = code;
@@ -247,8 +262,7 @@ async function searchNotes(args = {}) {
 }
 
 async function readNote(args = {}) {
-  const id = text(args.id);
-  if (!id) throw fail("VALIDATION_FAILED", "id is required");
+  const id = safeRef(args.id, "id");
   const entries = await loadCardsWithText();
   const entry = entries.find(
     ({ record }) => record.key === id || record.id === id || record.path === id,
@@ -385,7 +399,7 @@ async function createDraftTool(args = {}) {
   const body = text(args.body);
   if (body.length > MAX_BODY)
     throw fail("VALIDATION_FAILED", "body is too long");
-  const sourceIds = list(args.sourceIds);
+  const sourceIds = list(args.sourceIds).map((id) => safeRef(id, "sourceId"));
   if (sourceIds.length > MAX_SOURCES)
     throw fail("VALIDATION_FAILED", "too many source ids");
   return deps.createDraft({
@@ -403,8 +417,7 @@ async function createDraftTool(args = {}) {
 }
 
 async function proposePatchTool(args = {}) {
-  const id = text(args.id);
-  if (!id) throw fail("VALIDATION_FAILED", "id is required");
+  const id = safeRef(args.id, "id");
   if (args.expectedRevision === undefined)
     throw fail("VALIDATION_FAILED", "expectedRevision is required");
   const expectedRevision = boundedInt(args.expectedRevision, 0, 0, 1e9);
@@ -420,13 +433,12 @@ async function proposePatchTool(args = {}) {
     expectedRevision,
     patches,
     rationale,
-    evidenceIds: list(args.evidenceIds),
+    evidenceIds: list(args.evidenceIds).map((id) => safeRef(id, "evidenceId")),
   });
 }
 
 async function requestConfirmTool(args = {}) {
-  const id = text(args.id);
-  if (!id) throw fail("VALIDATION_FAILED", "id is required");
+  const id = safeRef(args.id, "id");
   if (args.expectedRevision === undefined)
     throw fail("VALIDATION_FAILED", "expectedRevision is required");
   const expectedRevision = boundedInt(args.expectedRevision, 0, 0, 1e9);
@@ -446,15 +458,14 @@ async function requestConfirmTool(args = {}) {
     id,
     target,
     text(args.reason),
-    list(args.evidenceIds),
+    list(args.evidenceIds).map((id) => safeRef(id, "evidenceId")),
     expectedRevision,
     "agent",
   );
 }
 
 async function recordUseTool(args = {}) {
-  const assetId = text(args.assetId);
-  if (!assetId) throw fail("VALIDATION_FAILED", "assetId is required");
+  const assetId = safeRef(args.assetId, "assetId");
   const context = text(args.context);
   if (context.length > 200)
     throw fail("VALIDATION_FAILED", "context is too long");
@@ -463,7 +474,11 @@ async function recordUseTool(args = {}) {
     throw fail("VALIDATION_FAILED", "unknown result");
   return deps.recordUseFor(
     assetId,
-    { context, result, taskId: text(args.taskId) },
+    {
+      context,
+      result,
+      taskId: text(args.taskId) ? safeRef(args.taskId, "taskId") : "",
+    },
     "agent",
   );
 }

@@ -104,8 +104,24 @@ const DRAFT = {
   },
   body: "草稿。",
 };
+// Active but without a trigger: it must still stay out of trigger matches.
+const UNTRIGGERED = {
+  path: "asset-library/assets/A-4.md",
+  rel: "asset-library/assets/A-4.md",
+  fm: {
+    id: "A-4",
+    title: "没有触发阶段的资产",
+    type: "asset",
+    status: "active",
+    revision: 1,
+    source_ids: [],
+    boundary: { applies_when: ["需要时"], fails_when: ["没有需求"] },
+    reuse_form: "doc",
+  },
+  body: "没有触发阶段。",
+};
 
-const CARDS = [ASSET, TASK, JUDGMENT, ARCHIVED, DRAFT];
+const CARDS = [ASSET, TASK, JUDGMENT, ARCHIVED, DRAFT, UNTRIGGERED];
 const FILES = new Map(CARDS.map((card) => [card.path, cardText(card.fm, card.body)]));
 const FMS = new Map(CARDS.map((card) => [card.path, card.fm]));
 const HISTORY = [{
@@ -181,6 +197,14 @@ test("search_notes: an explicit archived status brings the archived card back", 
   assert.deepEqual(result.data.items.map((item) => item.id), ["A-2"]);
 });
 
+test("search_notes: a query with no match is an empty list, not a guess", async () => {
+  const plugin = await pluginWith();
+  const result = await plugin.callTool("search_notes", { query: "不存在的词" });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.data.items, []);
+  assert.equal(result.data.total, 0);
+});
+
 test("read_note: the full card, evidence, outbound and inbound", async () => {
   const plugin = await pluginWith();
   const result = await plugin.callTool("read_note", { id: "T-1" });
@@ -199,6 +223,13 @@ test("read_note: a missing card is NOT_FOUND, not an empty card", async () => {
   const result = await plugin.callTool("read_note", { id: "missing" });
   assert.equal(result.ok, false);
   assert.equal(result.error.code, "NOT_FOUND");
+});
+
+test("read_note: an id that climbs out of the library is PERMISSION_DENIED", async () => {
+  const plugin = await pluginWith();
+  const result = await plugin.callTool("read_note", { id: "../../outside" });
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, "PERMISSION_DENIED");
 });
 
 test("read_note: history is returned only when asked for", async () => {
@@ -222,6 +253,15 @@ test("resolve_assets_for_trigger: active assets with the stage only", async () =
   assert.equal(result.ok, true);
   assert.deepEqual(result.data.items.map((item) => item.id), ["A-1"]);
   assert.deepEqual(result.data.items[0].boundarySummary.failsWhen, ["需求方未定稿"]);
+});
+
+test("resolve_assets_for_trigger: an active asset without a trigger is left out", async () => {
+  const plugin = await pluginWith();
+  const result = await plugin.callTool("resolve_assets_for_trigger", {
+    stage: "before_delivery",
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.data.items.map((item) => item.id), ["A-1"]);
 });
 
 test("resolve_assets_for_trigger: a task type puts the matching asset first", async () => {
