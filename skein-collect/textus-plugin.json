@@ -1,7 +1,7 @@
 {
   "id": "skein.collect",
   "name": "%name%",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "publisher": "skein",
   "description": "%description%",
   "license": "MIT",
@@ -132,6 +132,191 @@
             },
             "taskType": { "type": "string" },
             "limit": { "type": "integer", "minimum": 1, "maximum": 20 }
+          }
+        }
+      },
+      {
+        "name": "create_draft",
+        "description": "Create one draft card in the asset library: a task in the inbox, a judgment or an asset in its own folder. A judgment or asset needs at least one existing source. It never creates an active or confirmed card. Reuse the same requestId when retrying.",
+        "parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "title", "body", "sourceIds", "requestId"],
+          "properties": {
+            "type": { "enum": ["task", "judgment", "asset"] },
+            "title": { "type": "string", "maxLength": 120 },
+            "body": { "type": "string", "maxLength": 20000 },
+            "sourceIds": {
+              "type": "array",
+              "maxItems": 20,
+              "items": { "type": "string" }
+            },
+            "tags": { "type": "array", "items": { "type": "string" } },
+            "rationale": { "type": "string" },
+            "expectedOutcome": { "type": "string" },
+            "boundary": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "appliesWhen": {
+                  "type": "array",
+                  "maxItems": 10,
+                  "items": { "type": "string" }
+                },
+                "failsWhen": {
+                  "type": "array",
+                  "maxItems": 10,
+                  "items": { "type": "string" }
+                },
+                "counterexample": { "type": "string" }
+              }
+            },
+            "trigger": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stage": {
+                  "enum": [
+                    "before_delivery",
+                    "during_task",
+                    "after_result",
+                    "on_demand"
+                  ]
+                },
+                "label": { "type": "string", "maxLength": 40 }
+              }
+            },
+            "reuseForm": {
+              "enum": [
+                "checklist",
+                "template",
+                "prompt",
+                "script",
+                "decision_table",
+                "doc"
+              ]
+            },
+            "requestId": { "type": "string" }
+          }
+        }
+      },
+      {
+        "name": "propose_patch",
+        "description": "Propose field-level changes to one card and put them in the confirm queue. No file is written. expectedRevision must match the card; status changes do not go here. Reuse the same requestId when retrying.",
+        "parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "expectedRevision",
+            "patches",
+            "rationale",
+            "requestId"
+          ],
+          "properties": {
+            "id": { "type": "string" },
+            "expectedRevision": { "type": "integer", "minimum": 0 },
+            "patches": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["field", "after"],
+                "properties": {
+                  "field": {
+                    "enum": [
+                      "title",
+                      "body",
+                      "tags",
+                      "sourceIds",
+                      "expectedOutcome",
+                      "actualOutcome",
+                      "variance",
+                      "boundary_applies",
+                      "boundary_fails",
+                      "boundary_counterexample",
+                      "trigger_stage",
+                      "trigger_label",
+                      "reuseForm"
+                    ]
+                  },
+                  "before": {
+                    "oneOf": [
+                      { "type": "string" },
+                      { "type": "array", "items": { "type": "string" } }
+                    ]
+                  },
+                  "after": {
+                    "oneOf": [
+                      { "type": "string" },
+                      { "type": "array", "items": { "type": "string" } }
+                    ]
+                  }
+                }
+              }
+            },
+            "rationale": { "type": "string" },
+            "evidenceIds": {
+              "type": "array",
+              "maxItems": 20,
+              "items": { "type": "string" }
+            },
+            "requestId": { "type": "string" }
+          }
+        }
+      },
+      {
+        "name": "request_confirm",
+        "description": "Ask the user to change one card's status. This only creates a pending request in the confirm center; it never changes the card. Activation and confirmation need evidence. Reuse the same requestId when retrying.",
+        "parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "expectedRevision",
+            "target",
+            "reason",
+            "evidenceIds",
+            "requestId"
+          ],
+          "properties": {
+            "id": { "type": "string" },
+            "expectedRevision": { "type": "integer", "minimum": 0 },
+            "target": {
+              "enum": [
+                "active",
+                "blocked",
+                "done",
+                "archived",
+                "confirmed",
+                "deprecated"
+              ]
+            },
+            "reason": { "type": "string" },
+            "evidenceIds": {
+              "type": "array",
+              "maxItems": 20,
+              "items": { "type": "string" }
+            },
+            "requestId": { "type": "string" }
+          }
+        }
+      },
+      {
+        "name": "record_use",
+        "description": "Record one use of an active asset: use_count and last_used_at move, verified_count does not. Use the same requestId when retrying; a repeated request does not count twice.",
+        "parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["assetId", "requestId"],
+          "properties": {
+            "assetId": { "type": "string" },
+            "context": { "type": "string", "maxLength": 200 },
+            "result": { "enum": ["better", "same", "worse"] },
+            "taskId": { "type": "string" },
+            "requestId": { "type": "string" }
           }
         }
       }

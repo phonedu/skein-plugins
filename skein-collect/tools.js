@@ -1,11 +1,10 @@
-// D1c's tool layer: the read-only half first. Each tool answers the
-// ToolResult envelope the Agent contract defines; the host serialises it
-// to JSON for the model. The write tools are added once the read path and
-// its contract tests are settled.
+// D1c's tool layer: the seven tools of the Agent contract. Each answers
+// the ToolResult envelope the host serialises to JSON for the model.
 //
-// Everything here reads through host.js's card library (`deps`), so the
-// tools and the sidebar list see the same cards and statuses. No tool
-// writes a file in this slice.
+// Everything reads through host.js's card library (`deps`), so the tools
+// and the sidebar list see the same cards and statuses. Drafts create a
+// file; proposals and transitions only use the pending queue; record_use
+// appends the usage log. None of them changes a status or confirms itself.
 
 const core = exports.confirmCore;
 
@@ -13,14 +12,26 @@ const RATE = {
   search_notes: 30,
   resolve_assets_for_trigger: 30,
   read_note: 60,
+  create_draft: 5,
+  propose_patch: 20,
+  request_confirm: 5,
+  record_use: 30,
 };
 const RATE_WINDOW = 60_000;
+const LEDGER_KEY = "tool-requests";
+const LEDGER_TTL = 24 * 60 * 60 * 1000;
 const MAX_QUERY = 200;
 const MAX_TITLE = 120;
 const MAX_BODY = 20_000;
 const MAX_SOURCES = 20;
 const MAX_SNIPPET = 200;
 
+const WRITE = new Set([
+  "create_draft",
+  "propose_patch",
+  "request_confirm",
+  "record_use",
+]);
 const rates = new Map();
 let deps = null;
 
@@ -329,8 +340,133 @@ async function resolveAssetsForTrigger(args = {}) {
   return { items, total: found.length };
 }
 
+async function ledger() {
+  if (!deps.project) throw fail("STORAGE_UNAVAILABLE", "no project storage");
+  const value = await deps.project.get(LEDGER_KEY);
+  return value && typeof value === "object" ? value : {};
+}
+
+async function withRequest(name, args, tool) {
+  const requestId = text(args.requestId);
+  if (!requestId)
+    throw fail("VALIDATION_FAILED", "requestId is required for a write");
+  if (requestId.length > 120)
+    throw fail("VALIDATION_FAILED", "requestId is too long");
+  const store = await ledger();
+  const seen = store[requestId];
+  if (seen && Date.now() - Number(seen.at) < LEDGER_TTL) return seen.data;
+  rateCheck(name);
+  const data = await tool(args);
+  const next = Object.fromEntries(
+    Object.entries(store).filter(
+      ([, entry]) =>
+        entry && Date.now() - Number(entry.at) < LEDGER_TTL,
+    ),
+  );
+  next[requestId] = { at: Date.now(), data };
+  await deps.project.set(LEDGER_KEY, next);
+  return data;
+}
+
+async function createDraftTool(args = {}) {
+  const type = text(args.type);
+  if (!CARD_TYPES.has(type))
+    throw fail("VALIDATION_FAILED", "unknown card type");
+  const title = text(args.title);
+  if (!title) throw fail("VALIDATION_FAILED", "title is required");
+  if (title.length > MAX_TITLE)
+    throw fail("VALIDATION_FAILED", "title is too long");
+  const body = text(args.body);
+  if (body.length > MAX_BODY)
+    throw fail("VALIDATION_FAILED", "body is too long");
+  const sourceIds = list(args.sourceIds);
+  if (sourceIds.length > MAX_SOURCES)
+    throw fail("VALIDATION_FAILED", "too many source ids");
+  return deps.createDraft({
+    type,
+    title,
+    body,
+    sourceIds,
+    tags: list(args.tags),
+    rationale: text(args.rationale),
+    expectedOutcome: text(args.expectedOutcome),
+    boundary: args.boundary,
+    trigger: args.trigger,
+    reuseForm: text(args.reuseForm),
+  });
+}
+
+async function proposePatchTool(args = {}) {
+  const id = text(args.id);
+  if (!id) throw fail("VALIDATION_FAILED", "id is required");
+  if (args.expectedRevision === undefined)
+    throw fail("VALIDATION_FAILED", "expectedRevision is required");
+  const expectedRevision = boundedInt(args.expectedRevision, 0, 0, 1e9);
+  const patches = Array.isArray(args.patches) ? args.patches : null;
+  if (!patches || patches.length < 1 || patches.length > 20)
+    throw fail("VALIDATION_FAILED", "patches must be 1-20 fields");
+  if (!args.patches.every((patch) => patch && typeof patch === "object"))
+    throw fail("VALIDATION_FAILED", "each patch must be an object");
+  const rationale = text(args.rationale);
+  if (!rationale) throw fail("VALIDATION_FAILED", "rationale is required");
+  return deps.proposePatch({
+    cardId: id,
+    expectedRevision,
+    patches,
+    rationale,
+    evidenceIds: list(args.evidenceIds),
+  });
+}
+
+async function requestConfirmTool(args = {}) {
+  const id = text(args.id);
+  if (!id) throw fail("VALIDATION_FAILED", "id is required");
+  if (args.expectedRevision === undefined)
+    throw fail("VALIDATION_FAILED", "expectedRevision is required");
+  const expectedRevision = boundedInt(args.expectedRevision, 0, 0, 1e9);
+  const target = text(args.target);
+  if (
+    ![
+      "active",
+      "blocked",
+      "done",
+      "archived",
+      "confirmed",
+      "deprecated",
+    ].includes(target)
+  )
+    throw fail("VALIDATION_FAILED", "unknown target status");
+  return deps.requestTransitionFor(
+    id,
+    target,
+    text(args.reason),
+    list(args.evidenceIds),
+    expectedRevision,
+    "agent",
+  );
+}
+
+async function recordUseTool(args = {}) {
+  const assetId = text(args.assetId);
+  if (!assetId) throw fail("VALIDATION_FAILED", "assetId is required");
+  const context = text(args.context);
+  if (context.length > 200)
+    throw fail("VALIDATION_FAILED", "context is too long");
+  const result = text(args.result);
+  if (result && !["better", "same", "worse"].includes(result))
+    throw fail("VALIDATION_FAILED", "unknown result");
+  return deps.recordUseFor(
+    assetId,
+    { context, result, taskId: text(args.taskId) },
+    "agent",
+  );
+}
+
 async function run(name, args) {
   try {
+    if (!TOOLS[name]) throw fail("VALIDATION_FAILED", "unknown tool");
+    if (WRITE.has(name))
+      return { ok: true, data: await withRequest(name, args || {}, TOOLS[name]) };
     rateCheck(name);
     return { ok: true, data: await TOOLS[name](args || {}) };
   } catch (error) {
@@ -342,6 +478,10 @@ const TOOLS = {
   search_notes: searchNotes,
   read_note: readNote,
   resolve_assets_for_trigger: resolveAssetsForTrigger,
+  create_draft: createDraftTool,
+  propose_patch: proposePatchTool,
+  request_confirm: requestConfirmTool,
+  record_use: recordUseTool,
 };
 
 function register(toolDeps) {

@@ -48,10 +48,10 @@ then waits in the confirm center.
   folder's `.textus/plugins/skein.collect/` (with an append-only
   `audit.jsonl`), so nothing about a card is stored outside the vault.
 
-## AI tools (D1c, read-only first)
+## AI tools (D1c)
 
-The plugin offers Textus AI three read-only tools, registered with
-`textus.ai.registerTool` and declared in the manifest:
+The plugin offers Textus AI the Agent contract's seven tools, registered
+with `textus.ai.registerTool` and declared in the manifest:
 
 - **search_notes**: search the asset library by title, body or tags;
   archived cards are excluded unless asked for.
@@ -59,12 +59,20 @@ The plugin offers Textus AI three read-only tools, registered with
   cards, and optionally its `_history/` snapshots.
 - **resolve_assets_for_trigger**: active assets whose trigger stage
   matches the current step, with their boundaries and reuse form.
+- **create_draft**: one task, judgment or asset draft in the library;
+  judgments and assets need a source; it never creates active cards.
+- **propose_patch**: field-level changes in the confirm queue, no file
+  written; a stale `expectedRevision` is refused.
+- **request_confirm**: a pending status change only; it never changes the
+  card, and activation/confirmation need evidence.
+- **record_use**: one use of an active asset; `use_count` and
+  `last_used_at` move, `verified_count` does not.
 
 They return the Agent contract's `ToolResult` envelope as JSON, enforce
-the contract's limits and a per-minute rate limit, and never write a file.
-The four write tools (`create_draft`, `propose_patch`,
-`request_confirm`, `record_use`) come in the next slice; they will reuse
-the same pending queue and audit log as the confirm center.
+the contract's limits and a per-minute rate limit. Writes require a
+`requestId`; the same id returns the same result for 24 hours, so a retry
+does not create a second draft or count a use twice. Proposals and
+transitions share the confirm center's pending queue and audit log.
 
 Part of the Skein fork's notes-agent line (D1's first slices). The raw
 notes' shape follows the fork's data model: stable `id`, `revision` for

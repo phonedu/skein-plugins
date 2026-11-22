@@ -138,17 +138,26 @@ async function pluginWith(overrides) {
   return plugin;
 }
 
-test("manifest: three read tools, ai.tools, tools.js loaded", async () => {
+test("manifest: the seven tools, ai.tools, tools.js loaded", async () => {
   const plugin = await pluginWith();
+  const tools = [
+    "create_draft",
+    "propose_patch",
+    "read_note",
+    "record_use",
+    "request_confirm",
+    "resolve_assets_for_trigger",
+    "search_notes",
+  ];
   assert.deepEqual(
     plugin.manifest.contributes.aiTools.map((tool) => tool.name).sort(),
-    ["read_note", "resolve_assets_for_trigger", "search_notes"],
+    tools,
   );
   assert.ok(plugin.manifest.permissions.includes("ai.tools"));
   assert.ok(plugin.manifest.main.includes("tools.js"));
   assert.deepEqual(
     [...(plugin.registered.registerTool?.keys() ?? [])].sort(),
-    ["read_note", "resolve_assets_for_trigger", "search_notes"],
+    tools,
   );
 });
 

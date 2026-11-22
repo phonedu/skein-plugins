@@ -87,6 +87,118 @@ async function putNote(raw) {
   throw new Error(t("failed", "no free id"));
 }
 
+/** A typed draft's id and folder: tasks start in the library's inbox,
+ *  judgments and assets in their own folders. */
+const DRAFT_PREFIX = { task: "T", judgment: "J", asset: "A" };
+const DRAFT_DIR = { task: "inbox", judgment: "judgments", asset: "assets" };
+
+function draftId(type, now, rand) {
+  const d = new Date(now);
+  return `${DRAFT_PREFIX[type]}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${rand()}`;
+}
+
+const yamlList = (key, items) =>
+  items.length
+    ? [`${key}:`, ...items.map((item) => `  - ${JSON.stringify(item)}`)]
+    : [`${key}: []`];
+
+/** The new card's Markdown: the shared front matter, its type and draft
+ *  status, then the body. `rationale` is kept in the audit log, never here. */
+function draftText(input, id, now) {
+  const at = isoLocal(now);
+  const type = input.type;
+  const lines = [
+    "---",
+    "schema_version: 1",
+    "theory_version: 1",
+    `id: ${JSON.stringify(id)}`,
+    `title: ${JSON.stringify(input.title)}`,
+    `type: ${type}`,
+    `status: ${type === "task" ? "inbox" : "draft"}`,
+    `created_at: ${at}`,
+    `updated_at: ${at}`,
+    "revision: 1",
+    "created_by: agent",
+    ...yamlList("source_ids", list(input.sourceIds)),
+  ];
+  const tags = list(input.tags);
+  if (tags.length) lines.push(...yamlList("tags", tags));
+  if (text(input.expectedOutcome))
+    lines.push(`expected_outcome: ${JSON.stringify(input.expectedOutcome)}`);
+  if (type === "asset") {
+    if (text(input.reuseForm)) lines.push(`reuse_form: ${input.reuseForm}`);
+    const boundary = input.boundary;
+    if (boundary && typeof boundary === "object") {
+      lines.push("boundary:");
+      for (const [key, value] of [
+        ["applies_when", boundary.appliesWhen],
+        ["fails_when", boundary.failsWhen],
+      ]) {
+        const items = list(value);
+        if (items.length)
+          lines.push(`  ${key}:`, ...items.map((item) => `    - ${JSON.stringify(item)}`));
+      }
+      if (text(boundary.counterexample))
+        lines.push(`  counterexample: ${JSON.stringify(boundary.counterexample)}`);
+    }
+    const trigger = input.trigger;
+    if (trigger && typeof trigger === "object" && text(trigger.stage))
+      lines.push(
+        "trigger:",
+        `  stage: ${trigger.stage}`,
+        `  label: ${JSON.stringify(text(trigger.label))}`,
+      );
+  }
+  lines.push("---", "", text(input.body), "");
+  return lines.join("\n");
+}
+
+/** Creates one draft card, validating its type, limits and sources. The
+ *  caller (D1c's tool layer) owns the requestId idempotency. */
+async function createDraft(input) {
+  const type = text(input?.type);
+  if (!DRAFT_PREFIX[type])
+    throw fail("VALIDATION_FAILED", "type must be task, judgment or asset");
+  const title = text(input.title);
+  if (!title) throw fail("VALIDATION_FAILED", "title is required");
+  if (title.length > 120) throw fail("VALIDATION_FAILED", "title is too long");
+  const body = text(input.body);
+  if (body.length > 20_000) throw fail("VALIDATION_FAILED", "body is too long");
+  const sourceIds = list(input.sourceIds);
+  if (sourceIds.length > 20)
+    throw fail("VALIDATION_FAILED", "too many source ids");
+  const records = await loadRecords();
+  if (!records) throw fail("STORAGE_UNAVAILABLE", "no folder is open");
+  const known = new Set(records.map((record) => record.key));
+  const missing = sourceIds.find((id) => !known.has(id));
+  if (missing)
+    throw fail("VALIDATION_FAILED", `no card ${missing} in the library`);
+  if (type !== "task" && !sourceIds.length)
+    throw fail("VALIDATION_FAILED", "a judgment or asset needs a source");
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const id = draftId(type, Date.now(), rand4);
+    const path = `asset-library/${DRAFT_DIR[type]}/${id}.md`;
+    if (await textus.files.stat(path)) continue;
+    await textus.files.create(path, draftText({ ...input, type, title, body, sourceIds }, id, Date.now()));
+    await appendAudit({
+      kind: "create",
+      cardId: id,
+      type,
+      origin: "agent",
+      rationale: text(input.rationale),
+    });
+    return {
+      id,
+      type,
+      status: type === "task" ? "inbox" : "draft",
+      revision: 1,
+      path: path.replace(/^asset-library\//, ""),
+    };
+  }
+  throw fail("STORAGE_UNAVAILABLE", "no free draft id");
+}
+
 /** `/` in a path, whichever separator the host gave: the containment
  *  checks below name `_history/` and `_usage/` the same way everywhere. */
 const norm = (path) => String(path ?? "").replace(/\\/g, "/");
@@ -506,6 +618,80 @@ async function pickCard(records, filter, placeholder) {
   return textus.ui.pick(choices, { placeholder });
 }
 
+/** The programmatic half of a transition request: validate the card, its
+ *  target, the revision and the evidence, then put one request in the
+ *  queue. The UI and D1c's tool both call this; neither writes the card. */
+async function requestTransitionFor(
+  cardKey,
+  target,
+  reason,
+  evidenceIds,
+  expectedRevision,
+  origin = "agent",
+) {
+  const records = await loadRecords();
+  if (!records) throw fail("STORAGE_UNAVAILABLE", "no folder open");
+  const record = records.find(
+    (candidate) =>
+      candidate.key === text(cardKey) ||
+      candidate.id === text(cardKey) ||
+      candidate.path === text(cardKey),
+  );
+  if (!record) throw fail("NOT_FOUND", "no such card");
+  if (Number(expectedRevision) !== Number(record.fm.revision))
+    throw fail("REVISION_CONFLICT", "the card changed");
+  const targets = core.validTargets(record.type, record.status);
+  if (!targets.includes(target))
+    throw fail("INVALID_STATE", "that status is not reachable now");
+
+  const needsEvidence =
+    (record.type === "asset" && target === "active") ||
+    (record.type === "judgment" && target === "confirmed");
+  const sources = new Set(list(record.fm.source_ids));
+  const evidence = list(evidenceIds);
+  if (needsEvidence) {
+    if (!sources.size)
+      throw fail("VALIDATION_FAILED", "this card has no source evidence");
+    const outside = evidence.find((id) => !sources.has(id));
+    if (outside)
+      throw fail("VALIDATION_FAILED", `evidence ${outside} is not a source`);
+    if (!evidence.length)
+      throw fail("VALIDATION_FAILED", "pick at least one piece of evidence");
+  }
+  const gate = core.validateTransition(record, target, {
+    evidenceIds: evidence,
+    cards: records,
+    allowMissingResult: true,
+  });
+  if (!gate.ok) throw fail("VALIDATION_FAILED", gate.detail);
+
+  const req = core.request({ ...record, id: record.key }, {
+    path: record.rel || record.path,
+    target,
+    revision: record.fm.revision,
+    reason: text(reason),
+    evidenceIds: evidence,
+    origin,
+    now: Date.now(),
+  });
+  await writePending(core.upsertPending(await readPending(), req));
+  await appendAudit({
+    kind: "request",
+    requestId: req.id,
+    cardId: req.cardId,
+    target,
+    origin,
+  });
+  await refreshAll();
+  return {
+    requestId: req.id,
+    id: record.key,
+    target,
+    status: "pending",
+    expiresAt: req.expiresAt,
+  };
+}
+
 /** Ask to move one card to one of its valid targets. `path` comes from a
  *  list row's menu; without one the card is picked. */
 async function requestTransition(path) {
@@ -592,24 +778,19 @@ async function requestTransition(path) {
     ],
   });
   if (!form) return;
-  const req = core.request({ ...record, id: record.key }, {
-    path: record.rel || record.path,
-    target,
-    revision: record.fm.revision,
-    reason: text(form.reason),
-    evidenceIds,
-    now: Date.now(),
-  });
-  await writePending(core.upsertPending(await readPending(), req));
-  await appendAudit({
-    kind: "request",
-    requestId: req.id,
-    cardId: req.cardId,
-    target,
-    origin: "user",
-  });
-  await textus.ui.notice(t("requested", record.title, STATUS_TARGET(target)));
-  await refreshAll();
+  try {
+    await requestTransitionFor(
+      record.key,
+      target,
+      form.reason,
+      evidenceIds,
+      record.fm.revision,
+      "user",
+    );
+    await textus.ui.notice(t("requested", record.title, STATUS_TARGET(target)));
+  } catch (error) {
+    await textus.ui.message(messageOf(error), { tone: "danger" });
+  }
 }
 
 /** The seam D1c's `propose_patch` tool will call: store a field-level
@@ -642,6 +823,8 @@ async function proposePatch(input) {
     origin: "agent",
     now: Date.now(),
   });
+  const proposed = core.proposedText(textValue, req, record.fm, {});
+  const diff = core.formatDiff(core.diffLines(textValue, proposed));
   await writePending(core.upsertPending(await readPending(), req));
   await appendAudit({
     kind: "request",
@@ -651,7 +834,15 @@ async function proposePatch(input) {
     origin: "agent",
   });
   await refreshAll();
-  return { requestId: req.id, expiresAt: req.expiresAt };
+  return {
+    requestId: req.id,
+    proposalId: req.id,
+    id: record.key,
+    expectedRevision: revision,
+    diff,
+    requiresConfirmation: true,
+    expiresAt: req.expiresAt,
+  };
 }
 
 // ---------------------------------------------------------------
@@ -875,6 +1066,68 @@ async function snoozeRequest(id) {
 // record_use (ruling 27)
 // ---------------------------------------------------------------
 
+/** The programmatic half of record_use: active asset only, counters and
+ *  last_used_at on the card, one line in `_usage/`, `verified_count`
+ *  untouched. The UI and D1c's tool both call this. */
+async function recordUseFor(cardKey, input = {}, origin = "agent") {
+  const records = await loadRecords();
+  if (!records) throw fail("STORAGE_UNAVAILABLE", "no folder open");
+  const record = records.find(
+    (candidate) =>
+      candidate.key === text(cardKey) ||
+      candidate.id === text(cardKey) ||
+      candidate.path === text(cardKey),
+  );
+  if (!record) throw fail("NOT_FOUND", "no such card");
+  if (record.type !== "asset" || record.status !== "active")
+    throw fail("INVALID_STATE", "not an active asset");
+  const context = text(input.context);
+  if (context.length > 200)
+    throw fail("VALIDATION_FAILED", "context is too long");
+  const result = text(input.result);
+  if (result && !["better", "same", "worse"].includes(result))
+    throw fail("VALIDATION_FAILED", "unknown result");
+
+  const at = isoLocal(Date.now());
+  let counts = null;
+  await textus.files.process(record.path, async (current) => {
+    const status = core.readField(current, "status");
+    const type = core.readField(current, "type") || "asset";
+    if (type !== "asset" || status !== "active")
+      throw fail("INVALID_STATE", "not an active asset");
+    await saveHistory(record.key, current);
+    const next = core.recordUse(current, { now: at });
+    counts = {
+      useCount: Number(core.readRawField(next, "use_count") ?? 0),
+      verifiedCount: Number(core.readRawField(next, "verified_count") ?? 0),
+    };
+    return next;
+  });
+  try {
+    await appendUsage(record.key, {
+      at: new Date().toISOString(),
+      context,
+      result: result || undefined,
+      taskId: text(input.taskId) || undefined,
+    });
+  } catch {
+    // The counters are on the card; a failed log line does not undo them.
+  }
+  await appendAudit({
+    kind: "use",
+    cardId: record.key,
+    result: result || null,
+    origin,
+  });
+  await refreshAll();
+  return {
+    assetId: record.key,
+    useCount: counts?.useCount ?? 0,
+    verifiedCount: counts?.verifiedCount ?? 0,
+    lastUsedAt: at,
+  };
+}
+
 /** Record one use of an active asset: counters and last_used_at on the card,
  *  one line in `_usage/`. No confirmation - the contract's `record_use` is
  *  not a status change - and `verified_count` stays as it was. */
@@ -925,44 +1178,19 @@ async function recordUse(path) {
     ],
   });
   if (!form) return;
-  const at = isoLocal(Date.now());
-  let counts = null;
   try {
-    await textus.files.process(record.path, async (current) => {
-      const status = core.readField(current, "status");
-      const type = core.readField(current, "type") || "asset";
-      if (type !== "asset" || status !== "active")
-        throw fail("INVALID_STATE", "not an active asset");
-      await saveHistory(record.key, current);
-      const next = core.recordUse(current, { now: at });
-      counts = {
-        useCount: Number(core.readRawField(next, "use_count") ?? 0),
-        verifiedCount: Number(core.readRawField(next, "verified_count") ?? 0),
-      };
-      return next;
-    });
+    const used = await recordUseFor(
+      record.key,
+      {
+        context: form.context,
+        result: result === "none" ? undefined : result,
+      },
+      "user",
+    );
+    await textus.ui.notice(t("usedNotice", record.title, used.useCount));
   } catch (error) {
     await textus.ui.message(messageOf(error), { tone: "danger" });
-    return;
   }
-  try {
-    await appendUsage(record.key, {
-      at: new Date().toISOString(),
-      context: text(form.context),
-      result: result === "none" ? undefined : result,
-    });
-  } catch {
-    // The counters are on the card; a failed log line does not undo them.
-  }
-  await appendAudit({
-    kind: "use",
-    cardId: record.key,
-    result: result === "none" ? null : result,
-  });
-  await textus.ui.notice(
-    t("usedNotice", record.title, counts?.useCount ?? 0),
-  );
-  await refreshAll();
 }
 
 // ---------------------------------------------------------------
@@ -976,6 +1204,12 @@ exports.activate = function (ctx) {
   exports.tools?.register({
     loadCards: loadAssetCards,
     recordOf: cardRecord,
+    loadRecords,
+    createDraft,
+    proposePatch,
+    requestTransitionFor,
+    recordUseFor,
+    project: ctx.storage.project,
     subscriptions: ctx.subscriptions,
   });
   const list = textus.views.registerList("skein.collect.assets", {
@@ -1162,9 +1396,12 @@ exports.loadRecords = loadRecords;
 exports.referencedByTasks = referencedByTasks;
 exports.confirmState = confirmState;
 exports.requestTransition = requestTransition;
+exports.requestTransitionFor = requestTransitionFor;
 exports.proposePatch = proposePatch;
+exports.createDraft = createDraft;
 exports.confirmRequest = confirmRequest;
 exports.rejectRequest = rejectRequest;
 exports.snoozeRequest = snoozeRequest;
 exports.recordUse = recordUse;
+exports.recordUseFor = recordUseFor;
 exports.messageOf = messageOf;
