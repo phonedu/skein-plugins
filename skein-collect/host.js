@@ -1,13 +1,22 @@
-// skein.collect - D1's first slice, the collect entry. A command (also
-// under the Plugins menu) opens a one-field form; what is typed lands as
-// a raw note in the open folder's inbox/, carrying the data model's
-// shared front matter minus `type`: an inbox note is not typed yet (the
-// E-slice spec, 2026-11-17; ruling 29 keeps the host untouched, so
-// everything here is plugin-side).
+// skein.collect - the collect entry and, since D1b, the confirm flow.
+//
+// Collect (D1a): a command opens a one-field form; what is typed lands as a
+// raw note in the open folder's inbox/, carrying the data model's shared
+// front matter minus `type`: an inbox note is not typed yet.
+//
+// Confirm (D1b): the asset list's rows can ask to change a card's status or
+// record a use, and the confirm center (confirm.html, a page of the plugin's)
+// shows the pending requests with their diff and evidence. Walking a card
+// through the state machine is this file's job: it reads the card, checks the
+// contract's gates, writes the old version to `_history/`, and changes the
+// file only if its `revision` is still the one the request was made on. The
+// rules themselves are pure and live in confirm-core.js.
 //
 // Every textus.* call is in docs/dev/textus.d.ts in the Textus repository.
 
 const t = (key, ...args) => textus.l10n.t(key, ...args);
+
+const core = exports.confirmCore;
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -78,7 +87,935 @@ async function putNote(raw) {
   throw new Error(t("failed", "no free id"));
 }
 
+/** `/` in a path, whichever separator the host gave: the containment
+ *  checks below name `_history/` and `_usage/` the same way everywhere. */
+const norm = (path) => String(path ?? "").replace(/\\/g, "/");
+
+/** The kind a card has: its `type` when written, else the folder it sits in
+ *  (an untyped inbox note has no `type` yet). */
+function cardKind(path, frontmatter) {
+  const type = frontmatter?.type;
+  if (["asset", "task", "judgment"].includes(type)) return type;
+  const at = norm(path);
+  if (at.includes("/assets/")) return "asset";
+  if (at.includes("/tasks/")) return "task";
+  if (at.includes("/judgments/")) return "judgment";
+  return "inbox";
+}
+
+const KINDS = ["asset", "task", "judgment", "inbox"];
+const KIND_LABEL = {
+  asset: "typeAsset",
+  task: "typeTask",
+  judgment: "typeJudgment",
+  inbox: "typeInbox",
+};
+const KIND_ICON = {
+  asset: "star",
+  task: "task",
+  judgment: "tag",
+  inbox: "file",
+};
+const STATUS_LABEL = {
+  inbox: "statusInbox",
+  active: "statusActive",
+  draft: "statusDraft",
+  blocked: "statusBlocked",
+  done: "statusDone",
+  confirmed: "statusConfirmed",
+  deprecated: "statusDeprecated",
+  archived: "statusArchived",
+};
+
+/** Status labels shown for a request's target. */
+const TARGET_LABEL = {
+  active: "targetActive",
+  blocked: "targetBlocked",
+  done: "targetDone",
+  archived: "targetArchived",
+  confirmed: "targetConfirmed",
+  deprecated: "targetDeprecated",
+};
+
+const LABEL_TEXT = {
+  observation: "labelObservation",
+  unverified: "labelUnverified",
+  recheck: "labelRecheck",
+};
+
+/** The cards `{ path, frontmatter }` a card's own record; an untyped note
+ *  stays `inbox`, whose valid targets are none (promotion comes later). */
+function cardRecord(card) {
+  const fm = card.frontmatter ?? {};
+  const type = cardKind(card.path, fm);
+  const id = String(fm.id ?? "").trim();
+  return {
+    path: card.path,
+    rel: card.rel || card.path,
+    fm,
+    type,
+    status: String(fm.status ?? (type === "inbox" ? "inbox" : "draft")),
+    id,
+    key: id || card.path,
+    title:
+      String(fm.title ?? "").trim() ||
+      norm(card.path).split("/").pop().replace(/\.md$/i, ""),
+  };
+}
+
+const text = (value) => String(value ?? "").trim();
+const list = (value) =>
+  Array.isArray(value) ? value.filter((x) => text(x)) : [];
+
+/** The list's rows from `{ path, frontmatter }`, groups in workflow order,
+ *  newest first inside a group. Pure, so the test does not need Textus.
+ *  `options` adds the read-only labels (ruling 26) and the row actions. */
+function assetItems(cards, options) {
+  const opts = options || {};
+  return cards
+    .filter((card) => card.path && !norm(card.path).includes("/_history/") && !norm(card.path).includes("/_usage/"))
+    .map((card) => {
+      const record = cardRecord(card);
+      const labels = core
+        ? core.labelsFor(
+            { id: record.id, type: record.type, status: record.status, fm: record.fm },
+            { now: opts.now ?? Date.now(), referenced: opts.referenced },
+          )
+        : [];
+      const dates = text(record.fm.updated_at).slice(0, 10);
+      const description = [dates, ...labels.map((key) => t(LABEL_TEXT[key]))]
+        .filter(Boolean)
+        .join(" · ");
+      const actions = [];
+      if (core && core.validTargets(record.type, record.status).length)
+        actions.push({
+          label: t("requestAction"),
+          command: "skein.collect.requestTransition",
+          args: [record.path],
+        });
+      if (record.type === "asset" && record.status === "active")
+        actions.push({
+          label: t("recordUseAction"),
+          command: "skein.collect.recordUse",
+          args: [record.path],
+        });
+      return {
+        kind: record.type,
+        status: record.status,
+        title: record.title,
+        id: record.id,
+        updated: text(record.fm.updated_at),
+        path: record.path,
+        labels,
+        actions,
+        description,
+      };
+    })
+    .sort(
+      (a, b) =>
+        KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) ||
+        b.updated.localeCompare(a.updated) ||
+        a.title.localeCompare(b.title),
+    )
+    .map((card) => ({
+      id: card.path,
+      label: card.title,
+      description: card.description || undefined,
+      detail: card.id || undefined,
+      group: t(KIND_LABEL[card.kind]),
+      icon: KIND_ICON[card.kind],
+      badge: {
+        text: t(STATUS_LABEL[card.status] ?? card.status),
+        tone:
+          card.status === "active" || card.status === "confirmed"
+            ? "accent"
+            : card.status === "blocked"
+              ? "danger"
+              : card.status === "archived" || card.status === "deprecated"
+                ? "muted"
+                : "warning",
+      },
+      location: { path: card.path, line: 0 },
+      actions: card.actions.length ? card.actions : undefined,
+      data: card,
+    }));
+}
+
+/** Reads the asset library's cards. The open folder is Textus's; with no
+ *  folder there is nothing to list. A malformed card is still a row.
+ *  `_history/` and `_usage/` are the plugin's own copies, not cards. */
+async function loadAssetCards() {
+  const root = await textus.files.root();
+  if (!root) return null;
+  const found = await textus.files.find("asset-library/**/*.md").catch(() => []);
+  const cards = await Promise.all(
+    found
+      .filter(({ path }) => {
+        const at = norm(path);
+        return !at.includes("/_history/") && !at.includes("/_usage/");
+      })
+      .map(async ({ path, rel }) => {
+        const frontmatter = await textus.files.frontmatter
+          .get(path)
+          .catch(() => ({}));
+        return { path, rel: rel || path, frontmatter };
+      }),
+  );
+  return cards;
+}
+
+// ---------------------------------------------------------------
+// The pending queue, its audit log and the files it writes
+// ---------------------------------------------------------------
+
+const PENDING_KEY = "pending";
+const AUDIT_FILE = "audit.jsonl";
+
+let project = null;
+
+const fail = (code, detail) => {
+  const error = new Error(detail || code);
+  error.code = code;
+  return error;
+};
+
+/** The queue as stored: `ctx.storage.project` (`.textus/plugins/<id>/`). */
+async function readPending() {
+  const value = await project.get(PENDING_KEY);
+  return Array.isArray(value) ? value : [];
+}
+
+async function writePending(pending) {
+  await project.set(PENDING_KEY, pending);
+}
+
+/** Append-only, per the contract §7: one JSON line per decision. */
+async function appendAudit(entry) {
+  let before = "";
+  try {
+    before = (await project.readText(AUDIT_FILE)) ?? "";
+  } catch {
+    before = "";
+  }
+  const line = `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`;
+  await project.writeText(AUDIT_FILE, before + line);
+}
+
+/** The card as it is before a change, under `_history/<card-id>/`. Names
+ *  are unique: a retried write leaves two snapshots rather than none. */
+async function saveHistory(cardId, textValue) {
+  const id = text(cardId) || "card";
+  const safe = id.replace(/[^A-Za-z0-9._-]+/g, "_");
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  await textus.files.create(
+    `asset-library/_history/${safe}/${stamp}.md`,
+    textValue,
+    { unique: true },
+  );
+}
+
+/** The body after the front matter, for an evidence card's one-line gist. */
+function snippetOf(textValue) {
+  const fm = core.splitFrontMatter(textValue);
+  const body = fm.start < 0 ? textValue : fm.lines.slice(fm.bodyStart).join("\n");
+  return body.trim().slice(0, 200);
+}
+
+/** One use, in `asset-library/_usage/<card-id>.jsonl` - D1e surfaces the
+ *  history; the counters on the card stay the truth for the metrics. */
+async function appendUsage(cardId, entry) {
+  const safe = text(cardId).replace(/[^A-Za-z0-9._-]+/g, "_") || "card";
+  const path = `asset-library/_usage/${safe}.jsonl`;
+  let before = "";
+  try {
+    before = (await textus.files.readText(path)) ?? "";
+  } catch {
+    before = "";
+  }
+  await textus.files.writeText(path, before + `${JSON.stringify(entry)}\n`);
+}
+
+/** The records of every card in the library, or null with no folder. */
+async function loadRecords() {
+  const cards = await loadAssetCards();
+  if (!cards) return null;
+  return cards.map(cardRecord);
+}
+
+function referencedByTasks(records) {
+  return records
+    .filter((record) => record.type === "task")
+    .flatMap((record) => list(record.fm.source_ids).map(String));
+}
+
+// ---------------------------------------------------------------
+// The confirm center's state
+// ---------------------------------------------------------------
+
+const STATUS_TARGET = (target) => t(TARGET_LABEL[target] ?? "statusDraft");
+
+/** Everything the page needs, computed here: the visible requests, each
+ *  one's diff against the card as it is now, its evidence, and whether the
+ *  card changed since the request (a conflict). */
+async function confirmState() {
+  const records = await loadRecords();
+  const pending = core.visiblePending(
+    await readPending().catch(() => []),
+    Date.now(),
+  );
+  const now = Date.now();
+  const referenced = records ? referencedByTasks(records) : [];
+  const items = [];
+  for (const req of pending) {
+    const record = records?.find((r) => r.key === req.cardId);
+    const item = {
+      id: req.id,
+      kind: req.kind,
+      target: req.target,
+      targetLabel: req.target ? STATUS_TARGET(req.target) : "",
+      cardId: req.cardId,
+      path: record.rel || record.path,
+      title: req.title || record?.title || req.cardId,
+      reason: req.reason,
+      createdAt: req.createdAt,
+      expiresAt: req.expiresAt,
+      snoozedUntil: req.snoozedUntil,
+      conflict: false,
+      missing: false,
+      invalid: "",
+      type: record?.type ?? "",
+      typeLabel: record ? t(KIND_LABEL[record.type]) : "",
+      status: record?.status ?? "",
+      statusLabel: record ? t(STATUS_LABEL[record.status] ?? record.status) : "",
+      labels: [],
+      evidence: [],
+      diff: [],
+    };
+    if (!record) {
+      item.missing = true;
+      items.push(item);
+      continue;
+    }
+    item.labels = core
+      .labelsFor(record, { now, referenced })
+      .map((key) => ({ key, text: t(LABEL_TEXT[key]) }));
+    const textValue = await textus.files.readText(record.path).catch(() => null);
+    if (textValue == null) {
+      item.missing = true;
+      items.push(item);
+      continue;
+    }
+    item.conflict = core.revisionChanged(textValue, req);
+    try {
+      const proposed = core.proposedText(textValue, req, record.fm, {
+        at: isoLocal(Date.parse(req.createdAt)),
+      });
+      item.diff = core.diffLines(textValue, proposed);
+    } catch (error) {
+      item.invalid = error.code || String(error?.message ?? error);
+    }
+    for (const id of req.evidenceIds ?? []) {
+      const source = records.find((r) => r.id === id || r.key === id);
+      if (!source) {
+        item.evidence.push({ id, missing: true });
+        continue;
+      }
+      const evidenceText = await textus.files.readText(source.path).catch(() => "");
+      item.evidence.push({
+        id,
+        title: source.title,
+        statusLabel: t(STATUS_LABEL[source.status] ?? source.status),
+        typeLabel: t(KIND_LABEL[source.type]),
+        path: source.rel || source.path,
+        snippet: snippetOf(evidenceText),
+      });
+    }
+    items.push(item);
+  }
+  return {
+    folder: records != null,
+    now,
+    items,
+    counts: {
+      pending: items.length,
+      conflicts: items.filter((item) => item.conflict || item.missing).length,
+    },
+  };
+}
+
+// The open confirm-center pages, told when the queue or a card changes.
+const pages = new Set();
+
+// The host shell's Today reads the plugin's pending count from a status
+// item (ui.statusItem): one line, opening the confirm center.
+let pendingStatus = null;
+
+function updatePendingStatus(count) {
+  try {
+    if (!count) {
+      if (pendingStatus) pendingStatus.dispose();
+      pendingStatus = null;
+      return;
+    }
+    const item = {
+      text: t("pendingStatus", count),
+      tooltip: t("confirmCenter"),
+      command: "skein.collect.confirm",
+    };
+    if (!pendingStatus) pendingStatus = textus.ui.statusItem("pending", item);
+    else pendingStatus.update(item);
+  } catch {
+    // A host without the status API (a unit test's stub): the queue still
+    // works, only the Today line is missing.
+  }
+}
+
+async function pushState() {
+  const state = await confirmState();
+  updatePendingStatus(state.pending.length);
+  for (const page of pages)
+    Promise.resolve(page.postMessage({ type: "state", state })).catch(() => {});
+}
+
+/** The Today line alone, without reading every card: cheap enough for the
+ *  startup passes while the window is still opening its folder. */
+async function refreshPendingStatus() {
+  const pending = core.visiblePending(
+    await readPending().catch(() => []),
+    Date.now(),
+  );
+  updatePendingStatus(pending.length);
+}
+
+// ---------------------------------------------------------------
+// Asking for a change: ui.pick / ui.form, then the queue
+// ---------------------------------------------------------------
+
+async function pickCard(records, filter, placeholder) {
+  const choices = records
+    .filter(filter)
+    .map((record) => ({
+      label: record.title,
+      description: `${t(STATUS_LABEL[record.status] ?? record.status)} · ${record.id || record.path}`,
+      value: record.path,
+    }));
+  if (!choices.length) {
+    await textus.ui.message(t("noChangeableCards"));
+    return null;
+  }
+  return textus.ui.pick(choices, { placeholder });
+}
+
+/** Ask to move one card to one of its valid targets. `path` comes from a
+ *  list row's menu; without one the card is picked. */
+async function requestTransition(path) {
+  const records = await loadRecords();
+  if (!records) {
+    await textus.ui.message(t("assetNoFolder"));
+    return;
+  }
+  let record = path ? records.find((r) => r.path === path) : null;
+  if (path && !record) {
+    await textus.ui.message(t("errMissing"), { tone: "danger" });
+    return;
+  }
+  if (!record) {
+    const chosen = await pickCard(
+      records,
+      (r) => core.validTargets(r.type, r.status).length > 0,
+      t("pickCard"),
+    );
+    if (!chosen) return;
+    record = records.find((r) => r.path === chosen);
+  }
+  const targets = core.validTargets(record.type, record.status);
+  if (!targets.length) {
+    await textus.ui.message(t("noTargets"));
+    return;
+  }
+  const target = await textus.ui.pick(
+    targets.map((value) => ({ label: STATUS_TARGET(value), value })),
+    { placeholder: t("pickTarget") },
+  );
+  if (!target || !targets.includes(target)) return;
+
+  const needsEvidence =
+    (record.type === "asset" && target === "active") ||
+    (record.type === "judgment" && target === "confirmed");
+  let evidenceIds = [];
+  if (needsEvidence) {
+    const sources = list(record.fm.source_ids);
+    if (!sources.length) {
+      await textus.ui.message(t("needSources"));
+      return;
+    }
+    const picked = await textus.ui.pick(
+      sources.map((id) => {
+        const source = records.find((r) => r.id === id || r.key === id);
+        return source
+          ? {
+              label: source.title,
+              description: `${t(STATUS_LABEL[source.status] ?? source.status)} · ${id}`,
+              value: id,
+            }
+          : { label: id, value: id };
+      }),
+      { placeholder: t("pickEvidence"), multiple: true },
+    );
+    if (!picked || !picked.length) {
+      await textus.ui.message(t("needEvidence"));
+      return;
+    }
+    evidenceIds = Array.isArray(picked) ? picked : [picked];
+  }
+
+  const gate = core.validateTransition(record, target, {
+    evidenceIds,
+    cards: records,
+    allowMissingResult: true,
+  });
+  if (!gate.ok) {
+    await textus.ui.message(t("gateFailed", gate.detail), { tone: "warning" });
+    return;
+  }
+
+  const form = await textus.ui.form({
+    title: t("requestTitle", record.title, STATUS_TARGET(target)),
+    okLabel: t("requestSubmit"),
+    fields: [
+      {
+        key: "reason",
+        type: "multiline",
+        label: t("reasonLabel"),
+        placeholder: t("reasonPlaceholder"),
+      },
+    ],
+  });
+  if (!form) return;
+  const req = core.request({ ...record, id: record.key }, {
+    path: record.rel || record.path,
+    target,
+    revision: record.fm.revision,
+    reason: text(form.reason),
+    evidenceIds,
+    now: Date.now(),
+  });
+  await writePending(core.upsertPending(await readPending(), req));
+  await appendAudit({
+    kind: "request",
+    requestId: req.id,
+    cardId: req.cardId,
+    target,
+    origin: "user",
+  });
+  await textus.ui.notice(t("requested", record.title, STATUS_TARGET(target)));
+  await refreshAll();
+}
+
+/** The seam D1c's `propose_patch` tool will call: store a field-level
+ *  proposal as a pending patch, no file touched. */
+async function proposePatch(input) {
+  const records = await loadRecords();
+  if (!records) throw fail("STORAGE_UNAVAILABLE", "no folder open");
+  const record = records.find(
+    (r) => r.id === text(input?.cardId) || r.path === input?.path,
+  );
+  if (!record) throw fail("NOT_FOUND", "no such card");
+  const textValue = await textus.files.readText(record.path);
+  const revision = record.fm.revision;
+  if (Number(input?.expectedRevision ?? revision) !== Number(revision))
+    throw fail("REVISION_CONFLICT", "the card changed");
+  // The proposal must be applicable as it is, or it is not offered.
+  core.applyPatch(textValue, {
+    patches: input?.patches,
+    fm: record.fm,
+    revision,
+    now: isoLocal(Date.now()),
+  });
+  const req = core.request({ ...record, id: record.key }, {
+    kind: "patch",
+    path: record.rel || record.path,
+    patches: input?.patches,
+    revision,
+    reason: text(input?.rationale),
+    evidenceIds: input?.evidenceIds,
+    origin: "agent",
+    now: Date.now(),
+  });
+  await writePending(core.upsertPending(await readPending(), req));
+  await appendAudit({
+    kind: "request",
+    requestId: req.id,
+    cardId: req.cardId,
+    patch: true,
+    origin: "agent",
+  });
+  await refreshAll();
+  return { requestId: req.id, expiresAt: req.expiresAt };
+}
+
+// ---------------------------------------------------------------
+// Confirming, rejecting, snoozing
+// ---------------------------------------------------------------
+
+function messageOf(error) {
+  const code = error?.code;
+  if (code === "REVISION_CONFLICT") return t("errConflict");
+  if (code === "NOT_FOUND") return t("errMissing");
+  if (code === "INVALID_STATE" || code === "VALIDATION_FAILED")
+    return t("gateFailed", text(error.detail) || code);
+  if (code === "PERMISSION_DENIED") return t("errPermission");
+  return t("errFailed", String(error?.message ?? error));
+}
+
+async function removeRequest(id) {
+  const pending = await readPending();
+  await writePending(pending.filter((r) => r.id !== id));
+}
+
+/** A done request with no result gets the ruling 28 choice: fill the result
+ *  and go on, or turn the request into `blocked`. */
+async function doneThreshold(req, record) {
+  if (record.type !== "task" || req.target !== "done") return { extra: null, target: req.target };
+  if (text(record.fm.actual_outcome)) return { extra: null, target: req.target };
+  const choice = await textus.ui.pick(
+    [
+      { label: t("fillResult"), value: "fill" },
+      { label: t("toBlocked"), value: "blocked" },
+    ],
+    { placeholder: t("doneGate") },
+  );
+  if (!choice) return null;
+  if (choice === "blocked") return { extra: null, target: "blocked" };
+  const form = await textus.ui.form({
+    title: t("doneGate"),
+    okLabel: t("doneSubmit"),
+    fields: [
+      {
+        key: "actual_outcome",
+        type: "multiline",
+        label: t("actualOutcomeLabel"),
+        placeholder: t("actualOutcomePlaceholder"),
+      },
+      { key: "variance", type: "text", label: t("varianceLabel") },
+    ],
+  });
+  if (!form) return null;
+  const outcome = text(form.actual_outcome);
+  if (!outcome) {
+    await textus.ui.message(t("resultRequired"));
+    return null;
+  }
+  const variance = text(form.variance);
+  return { extra: { actual_outcome: outcome, ...(variance ? { variance } : {}) }, target: "done" };
+}
+
+async function confirmRequest(id) {
+  let pending = await readPending();
+  let req = core.findPending(pending, id);
+  if (!req) throw fail("NOT_FOUND", "request is gone");
+  const records = await loadRecords();
+  if (!records) throw fail("STORAGE_UNAVAILABLE", "no folder open");
+  const record = records.find((r) => r.key === req.cardId);
+  if (!record) {
+    await removeRequest(id);
+    await textus.ui.message(t("errMissing"), { tone: "danger" });
+    await refreshAll();
+    return;
+  }
+  const textValue = await textus.files.readText(record.path).catch(() => null);
+  if (textValue == null) {
+    await removeRequest(id);
+    await textus.ui.message(t("errMissing"), { tone: "danger" });
+    await refreshAll();
+    return;
+  }
+  if (core.revisionChanged(textValue, req)) {
+    await appendAudit({ kind: "conflict", requestId: req.id, cardId: req.cardId });
+    await textus.ui.message(t("errConflict"), { tone: "warning" });
+    await refreshAll();
+    return;
+  }
+
+  let extra = null;
+  if (req.kind === "transition") {
+    const threshold = await doneThreshold(req, record);
+    if (!threshold) return;
+    extra = threshold.extra;
+    if (threshold.target !== req.target) {
+      req = core.request({ ...record, id: record.key }, {
+        path: record.path,
+        target: threshold.target,
+        revision: req.expectedRevision,
+        reason: req.reason,
+        evidenceIds: req.evidenceIds,
+        now: Date.now(),
+      });
+    }
+    const gate = core.validateTransition(record, req.target, {
+      evidenceIds: req.evidenceIds,
+      cards: records,
+      actualOutcome: extra?.actual_outcome,
+    });
+    if (!gate.ok) {
+      await textus.ui.message(messageOf(gate), { tone: "warning" });
+      return;
+    }
+  } else {
+    try {
+      core.applyPatch(textValue, {
+        patches: req.patches,
+        fm: record.fm,
+        revision: req.expectedRevision,
+        now: isoLocal(Date.now()),
+      });
+    } catch (error) {
+      await textus.ui.message(messageOf(error), { tone: "warning" });
+      return;
+    }
+  }
+
+  const confirmed = await textus.ui.confirm(
+    req.kind === "patch"
+      ? t("confirmPatch", record.title)
+      : t("confirmTransition", record.title, STATUS_TARGET(req.target)),
+    { okLabel: t("confirm"), danger: req.target === "archived" },
+  );
+  if (!confirmed) return;
+
+  try {
+    await textus.files.process(record.path, async (current) => {
+      if (core.revisionChanged(current, req))
+        throw fail("REVISION_CONFLICT", "the card changed");
+      if (req.kind === "patch") {
+        // The proposal is applied to the file as it is now; a changed
+        // revision is already a conflict above.
+        return core.applyPatch(current, {
+          patches: req.patches,
+          fm: record.fm,
+          revision: req.expectedRevision,
+          now: isoLocal(Date.now()),
+        });
+      }
+      const gate = core.validateTransition(record, req.target, {
+        evidenceIds: req.evidenceIds,
+        cards: records,
+        actualOutcome: extra?.actual_outcome,
+      });
+      if (!gate.ok) throw fail(gate.code, gate.detail);
+      await saveHistory(req.cardId, current);
+      return core.applyTransition(current, {
+        target: req.target,
+        revision: req.expectedRevision,
+        now: isoLocal(Date.now()),
+        extra: extra ?? {},
+      });
+    });
+  } catch (error) {
+    await textus.ui.message(messageOf(error), { tone: "danger" });
+    await refreshAll();
+    return;
+  }
+
+  await removeRequest(id);
+  await appendAudit({
+    kind: "confirm",
+    requestId: req.id,
+    cardId: req.cardId,
+    ...(req.kind === "patch" ? { patch: true } : { target: req.target }),
+  });
+  await textus.ui.notice(
+    req.kind === "patch"
+      ? t("patchAppliedNotice", record.title)
+      : t("confirmedNotice", record.title, STATUS_TARGET(req.target)),
+  );
+  await refreshAll();
+}
+
+async function rejectRequest(id) {
+  const req = core.findPending(await readPending(), id);
+  if (!req) throw fail("NOT_FOUND", "request is gone");
+  const form = await textus.ui.form({
+    title: t("rejectTitle", req.title),
+    okLabel: t("reject"),
+    fields: [
+      {
+        key: "reason",
+        type: "multiline",
+        label: t("rejectReasonLabel"),
+        placeholder: t("reasonPlaceholder"),
+      },
+    ],
+  });
+  if (!form) return;
+  await removeRequest(id);
+  await appendAudit({
+    kind: "reject",
+    requestId: req.id,
+    cardId: req.cardId,
+    reason: text(form.reason),
+  });
+  await textus.ui.notice(t("rejectedNotice", req.title));
+  await refreshAll();
+}
+
+async function snoozeRequest(id) {
+  const pending = await readPending();
+  const req = core.findPending(pending, id);
+  if (!req) throw fail("NOT_FOUND", "request is gone");
+  const until = new Date(Date.now() + core.SNOOZE).toISOString();
+  await writePending(
+    pending.map((r) => (r.id === id ? { ...r, snoozedUntil: until } : r)),
+  );
+  await appendAudit({ kind: "snooze", requestId: id, cardId: req.cardId, until });
+  await refreshAll();
+}
+
+// ---------------------------------------------------------------
+// record_use (ruling 27)
+// ---------------------------------------------------------------
+
+/** Record one use of an active asset: counters and last_used_at on the card,
+ *  one line in `_usage/`. No confirmation - the contract's `record_use` is
+ *  not a status change - and `verified_count` stays as it was. */
+async function recordUse(path) {
+  const records = await loadRecords();
+  if (!records) {
+    await textus.ui.message(t("assetNoFolder"));
+    return;
+  }
+  let record = path ? records.find((r) => r.path === path) : null;
+  if (path && !record) {
+    await textus.ui.message(t("errMissing"), { tone: "danger" });
+    return;
+  }
+  if (!record) {
+    const chosen = await pickCard(
+      records,
+      (r) => r.type === "asset" && r.status === "active",
+      t("pickAsset"),
+    );
+    if (!chosen) return;
+    record = records.find((r) => r.path === chosen);
+  }
+  if (record.type !== "asset" || record.status !== "active") {
+    await textus.ui.message(t("useOnlyActive"), { tone: "warning" });
+    return;
+  }
+  const result = await textus.ui.pick(
+    [
+      { label: t("resultBetter"), value: "better" },
+      { label: t("resultSame"), value: "same" },
+      { label: t("resultWorse"), value: "worse" },
+      { label: t("resultUnknown"), value: "none" },
+    ],
+    { placeholder: t("pickResult") },
+  );
+  if (!result) return;
+  const form = await textus.ui.form({
+    title: t("useTitle", record.title),
+    okLabel: t("useRecord"),
+    fields: [
+      {
+        key: "context",
+        type: "text",
+        label: t("useContextLabel"),
+        placeholder: t("useContextPlaceholder"),
+      },
+    ],
+  });
+  if (!form) return;
+  const at = isoLocal(Date.now());
+  let counts = null;
+  try {
+    await textus.files.process(record.path, async (current) => {
+      const status = core.readField(current, "status");
+      const type = core.readField(current, "type") || "asset";
+      if (type !== "asset" || status !== "active")
+        throw fail("INVALID_STATE", "not an active asset");
+      await saveHistory(record.key, current);
+      const next = core.recordUse(current, { now: at });
+      counts = {
+        useCount: Number(core.readRawField(next, "use_count") ?? 0),
+        verifiedCount: Number(core.readRawField(next, "verified_count") ?? 0),
+      };
+      return next;
+    });
+  } catch (error) {
+    await textus.ui.message(messageOf(error), { tone: "danger" });
+    return;
+  }
+  try {
+    await appendUsage(record.key, {
+      at: new Date().toISOString(),
+      context: text(form.context),
+      result: result === "none" ? undefined : result,
+    });
+  } catch {
+    // The counters are on the card; a failed log line does not undo them.
+  }
+  await appendAudit({
+    kind: "use",
+    cardId: record.key,
+    result: result === "none" ? null : result,
+  });
+  await textus.ui.notice(
+    t("usedNotice", record.title, counts?.useCount ?? 0),
+  );
+  await refreshAll();
+}
+
+// ---------------------------------------------------------------
+// Wiring
+// ---------------------------------------------------------------
+
+let refreshAll = async () => {};
+
 exports.activate = function (ctx) {
+  project = ctx.storage.project;
+  const list = textus.views.registerList("skein.collect.assets", {
+    filterPlaceholder: t("assetFilter"),
+    emptyText: t("assetEmpty"),
+    async items() {
+      const cards = await loadAssetCards();
+      if (!cards) {
+        list.setMessage(t("assetNoFolder"));
+        return [];
+      }
+      const records = cards.map(cardRecord);
+      const pending = core.visiblePending(
+        await readPending().catch(() => []),
+        Date.now(),
+      );
+      updatePendingStatus(pending.length);
+      const items = assetItems(cards, {
+        now: Date.now(),
+        referenced: referencedByTasks(records),
+      });
+      list.setMessage(
+        pending.length
+          ? t("assetCountPending", items.length, pending.length)
+          : t("assetCount", items.length),
+      );
+      return items;
+    },
+  });
+  refreshAll = async () => {
+    list.refresh();
+    await pushState().catch(() => {});
+  };
+  const refresh = () => {
+    list.refresh();
+    pushState().catch(() => {});
+  };
+  ctx.subscriptions.push(
+    list,
+    textus.files.onDidCreate(refresh),
+    textus.files.onDidChange(refresh),
+    textus.files.onDidRename(refresh),
+    textus.files.onDidDelete(refresh),
+    textus.files.onDidChangeRoot(refresh),
+  );
   ctx.subscriptions.push(
     textus.commands.register("skein.collect.capture", async () => {
       const values = await textus.ui.form({
@@ -109,6 +1046,95 @@ exports.activate = function (ctx) {
       }
     }),
   );
+  ctx.subscriptions.push(
+    textus.commands.register("skein.collect.confirm", async () => {
+      await textus.layout.openView("skein.collect.confirm", {
+        title: t("confirmCenter"),
+      });
+    }),
+  );
+  ctx.subscriptions.push(
+    textus.commands.register("skein.collect.requestTransition", async (path) => {
+      await requestTransition(typeof path === "string" ? path : undefined);
+    }),
+  );
+  ctx.subscriptions.push(
+    textus.commands.register("skein.collect.recordUse", async (path) => {
+      await recordUse(typeof path === "string" ? path : undefined);
+    }),
+  );
+  ctx.subscriptions.push(
+    textus.views.registerWebview("skein.collect.confirm", {
+      async resolve(view) {
+        view.onDidReceiveMessage(async (message) => {
+          try {
+            switch (message?.type) {
+              case "ready":
+              case "refresh":
+                await view.postMessage({
+                  type: "state",
+                  state: await confirmState(),
+                });
+                break;
+              case "confirm":
+                await confirmRequest(String(message.id));
+                await view.postMessage({
+                  type: "state",
+                  state: await confirmState(),
+                });
+                break;
+              case "reject":
+                await rejectRequest(String(message.id));
+                await view.postMessage({
+                  type: "state",
+                  state: await confirmState(),
+                });
+                break;
+              case "snooze":
+                await snoozeRequest(String(message.id));
+                await view.postMessage({
+                  type: "state",
+                  state: await confirmState(),
+                });
+                break;
+              case "open":
+                if (typeof message.path === "string")
+                  await textus.layout.open(message.path);
+                break;
+              default:
+                break;
+            }
+          } catch (error) {
+            await view
+              .postMessage({ type: "error", message: messageOf(error) })
+              .catch(() => {});
+          }
+        });
+        view.onDidDispose(() => pages.delete(view));
+        pages.add(view);
+        view.html = await ctx.plugin.readText("confirm.html");
+      },
+    }),
+  );
+  // The queue as it stands: the Today status and the list's message. A
+  // window restored with a folder opens it around this time; the later
+  // passes cover one running before the folder was there.
+  refreshAll();
+  for (const delay of [1500, 3500, 8000]) {
+    setTimeout(() => {
+      refreshPendingStatus().catch(() => {});
+    }, delay);
+  }
+  // Coming back to the app, or to another document, is another chance for
+  // the status to catch up with the queue.
+  ctx.subscriptions.push(
+    textus.app.onDidChangeState(() => {
+      refreshPendingStatus().catch(() => {});
+    }),
+    textus.editor.onDidChangeActive(() => {
+      refreshPendingStatus().catch(() => {});
+    }),
+  );
 };
 
 // For tests; Textus reads only activate.
@@ -117,3 +1143,23 @@ exports.isoLocal = isoLocal;
 exports.notePath = notePath;
 exports.noteText = noteText;
 exports.putNote = putNote;
+exports.cardKind = cardKind;
+exports.assetItems = assetItems;
+exports.loadAssetCards = loadAssetCards;
+exports.cardRecord = cardRecord;
+exports.readPending = readPending;
+exports.writePending = writePending;
+exports.appendAudit = appendAudit;
+exports.saveHistory = saveHistory;
+exports.snippetOf = snippetOf;
+exports.appendUsage = appendUsage;
+exports.loadRecords = loadRecords;
+exports.referencedByTasks = referencedByTasks;
+exports.confirmState = confirmState;
+exports.requestTransition = requestTransition;
+exports.proposePatch = proposePatch;
+exports.confirmRequest = confirmRequest;
+exports.rejectRequest = rejectRequest;
+exports.snoozeRequest = snoozeRequest;
+exports.recordUse = recordUse;
+exports.messageOf = messageOf;

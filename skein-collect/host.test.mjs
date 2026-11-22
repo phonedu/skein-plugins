@@ -127,3 +127,56 @@ test("capture: a refusing backend (no folder open) reports failure, writes nothi
   assert.equal(messages.length, 1);
   assert.match(messages[0], /^failed\|.*no folder open/);
 });
+
+test("assetItems: workflow order, status, id and path", () => {
+  const { assetItems } = loadPlugin(DIR, {
+    l10n: { t: (key) => key },
+  }).exports;
+  const items = assetItems([
+    { path: "asset-library/inbox/N-20261121-abcd.md", frontmatter: { status: "inbox" } },
+    { path: "asset-library/tasks/T-20261121-0001.md", frontmatter: { id: "T-1", title: "调研", status: "active", updated_at: "2026-11-20T00:00:00Z" } },
+    { path: "asset-library/judgments/J-1.md", frontmatter: { id: "J-1", title: "判断", status: "confirmed" } },
+    { path: "asset-library/assets/A-1.md", frontmatter: { id: "A-1", title: "资产", status: "active" } },
+    { path: "asset-library/_history/A-1/old.md", frontmatter: { title: "old" } },
+  ]);
+  assert.deepEqual(items.map((i) => i.group), ["typeAsset", "typeTask", "typeJudgment", "typeInbox"]);
+  assert.equal(items[0].label, "资产");
+  assert.equal(items[0].detail, "A-1");
+  assert.equal(items[0].badge.tone, "accent");
+  assert.equal(items[1].location.path, "asset-library/tasks/T-20261121-0001.md");
+  assert.equal(items[3].label, "N-20261121-abcd");
+});
+
+test("asset list: the provider reads the open folder's asset-library", async () => {
+  const plugin = loadPlugin(DIR, {
+    l10n: { t: (key, ...args) => [key, ...args].join("|") },
+    files: {
+      root: async () => "C:/lib",
+      find: async () => [
+        { path: "asset-library/assets/A-1.md", rel: "assets/A-1.md" },
+        { path: "asset-library/tasks/T-1.md", rel: "tasks/T-1.md" },
+      ],
+      frontmatter: {
+        get: async (path) => ({ id: path.includes("A-1") ? "A-1" : "T-1", title: path.includes("A-1") ? "资产" : "任务", status: "active" }),
+      },
+      onDidCreate: () => ({ dispose() {} }),
+      onDidChange: () => ({ dispose() {} }),
+      onDidRename: () => ({ dispose() {} }),
+      onDidDelete: () => ({ dispose() {} }),
+      onDidChangeRoot: () => ({ dispose() {} }),
+    },
+  });
+  await plugin.activate();
+  const provider = plugin.registered.registerList.get("skein.collect.assets");
+  const items = await provider.items();
+  assert.equal(items.length, 2);
+  assert.deepEqual(items.map((i) => i.detail), ["A-1", "T-1"]);
+});
+
+test("manifest: the assets tab is a list on desktop and both mobile systems", () => {
+  const { manifest } = loadPlugin(DIR);
+  assert.deepEqual(manifest.platforms, ["desktop", "ios"]);
+  assert.deepEqual(manifest.contributes.sidebarTabs, [
+    { id: "skein.collect.assets", title: "%assets%", type: "list" },
+  ]);
+});

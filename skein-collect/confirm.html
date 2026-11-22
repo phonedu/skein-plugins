@@ -1,0 +1,70 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="textus-resource:confirm.css" />
+  </head>
+  <body>
+    <div class="page" id="page">
+      <header class="tx-bar bar">
+        <button
+          class="tx-icon-button back"
+          id="back"
+          hidden
+          aria-label="Back"
+        >
+          <span class="tx-icon" data-icon="left"></span>
+        </button>
+        <span class="title" id="heading"></span>
+        <span class="tx-value count" id="count"></span>
+        <span class="tx-spacer"></span>
+        <button
+          class="tx-icon-button"
+          id="refresh"
+          aria-label="Refresh"
+        >
+          <span class="tx-icon" data-icon="refresh"></span>
+        </button>
+      </header>
+      <div class="banner" id="banner" role="status" hidden></div>
+      <main class="grid" id="grid">
+        <section class="pane pending" aria-labelledby="heading">
+          <div class="tx-list" role="listbox" id="list"></div>
+          <div class="tx-empty" id="list-empty" hidden></div>
+        </section>
+        <section class="pane detail" id="detail" tabindex="-1">
+          <div class="tx-empty" id="detail-empty">
+            <span id="detail-empty-text"></span>
+          </div>
+          <article class="card" id="detail-body" hidden>
+            <header class="head">
+              <h2 id="card-title"></h2>
+              <div class="meta" id="meta"></div>
+              <p class="reason" id="reason" hidden></p>
+            </header>
+            <div class="section">
+              <h3 id="diff-heading"></h3>
+              <pre class="diff" id="diff" tabindex="0"></pre>
+            </div>
+            <div class="section evidence-inline" id="evidence-inline">
+              <h3 id="evidence-heading-inline"></h3>
+              <div class="evidence-list" id="evidence-inline-list"></div>
+            </div>
+            <footer class="actions" id="actions">
+              <button class="tx-button" id="open-card-detail"></button>
+              <span class="tx-spacer"></span>
+              <button class="tx-button" id="snooze"></button>
+              <button class="tx-button" id="reject"></button>
+              <button class="tx-button primary" id="confirm"></button>
+            </footer>
+          </article>
+        </section>
+        <aside class="pane evidence" id="evidence-pane">
+          <h3 id="evidence-heading"></h3>
+          <div class="evidence-list" id="evidence-list"></div>
+        </aside>
+      </main>
+    </div>
+    <script src="textus-resource:confirm.js"></script>
+  </body>
+</html>
