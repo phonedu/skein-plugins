@@ -54,7 +54,21 @@ function showBanner(text) {
 function clearBusy() {
   busy = false;
   clearTimeout(busyTimer);
+  clearTimeout(stateTimer);
   renderActions();
+}
+
+/** A state message after a change may land while the native dialog still
+ *  holds the page; one retry asks again, so the page never keeps showing a
+ *  request that is already gone. */
+let stateTimer = null;
+function awaitState() {
+  clearTimeout(stateTimer);
+  stateTimer = setTimeout(() => {
+    if (busy) api.postMessage({ type: "refresh" });
+    clearTimeout(stateTimer);
+    stateTimer = setTimeout(clearBusy, 2000);
+  }, 1000);
 }
 
 function act(message) {
@@ -64,6 +78,7 @@ function act(message) {
   api.postMessage(message);
   clearTimeout(busyTimer);
   busyTimer = setTimeout(clearBusy, 30000);
+  awaitState();
 }
 
 function button(label, className, onClick) {
@@ -407,6 +422,18 @@ el("confirm").addEventListener("click", () => {
 });
 document.addEventListener("keydown", onKey);
 
+// Coming back to the page - its tab chosen again, the window focused - asks
+// for the queue as it is: a state may have been sent while the page was out
+// of sight, and a page's own question is answered.
+function wake() {
+  if (!busy) api.postMessage({ type: "refresh" });
+}
+window.addEventListener("focus", wake);
+if (typeof api.onDidChangeVisibility === "function")
+  api.onDidChangeVisibility((visible) => {
+    if (visible) wake();
+  });
+
 const listen =
   typeof api.onDidReceiveMessage === "function"
     ? api.onDidReceiveMessage.bind(api)
@@ -416,9 +443,11 @@ listen((message) => {
     state = message.state || state;
     busy = false;
     clearTimeout(busyTimer);
+    clearTimeout(stateTimer);
     render();
   } else if (message?.type === "error") {
     busy = false;
+    clearTimeout(stateTimer);
     renderActions();
     showBanner(String(message.message ?? ""));
   } else if (message?.type === "refresh") {

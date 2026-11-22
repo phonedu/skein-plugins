@@ -48,6 +48,34 @@ then waits in the confirm center.
   folder's `.textus/plugins/skein.collect/` (with an append-only
   `audit.jsonl`), so nothing about a card is stored outside the vault.
 
+## The card detail (D1e)
+
+A row of the Assets tab, or **View details** in its right-click menu,
+opens the card's own page instead of the raw Markdown. **Open the card**
+there is the old behaviour.
+
+- **Content**: the card's body, and the fields its type has - an asset's
+  boundary (where it applies, where it fails, a counterexample), trigger
+  and reuse form; a task's expected outcome, actual outcome and variance.
+  Missing fields say so; nothing is invented.
+- **Evidence, the source chain**: the cards its `source_ids` name (a card
+  that is gone is marked as missing), and the cards citing it. A linked
+  card opens its own detail; **Back** returns along the chain.
+- **History**: `use_count`, `verified_count` and `last_used_at` first, then
+  the reuse results (`better` / `same` / `worse` / not rated) counted apart
+  from verification, then each `_usage/<card-id>.jsonl` line (`at`,
+  context, result, task), newest first. Below them, the `_history/`
+  snapshots: **Compare** shows the diff from that version to the card as it
+  is now, **Open** opens the snapshot. A snapshot belongs to its own card
+  and nothing else can be opened through this page.
+- **Writes still ask**: **Ask to change status…** and **Record a use…** run
+  the same D1b request/use paths as the list. A request waiting for this
+  card is shown with a way into the confirm center. The detail page itself
+  writes nothing.
+- At phone width the page is the same single column, opened full-screen
+  from the plugin launcher; fields stack and the controls reach touch
+  height.
+
 ## AI tools (D1c)
 
 The plugin offers Textus AI the Agent contract's seven tools, registered

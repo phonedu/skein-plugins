@@ -1,0 +1,453 @@
+/* The card detail page's own layout; every size and colour is a token.
+   One column at every width: the phone is the narrow case, not a second
+   layout. */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.bar {
+  flex: 0 0 var(--bar-height);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-3);
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.title {
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.crumb {
+  color: var(--ui-muted);
+  font-size: var(--text-footnote);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.banner {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--ui-border);
+  color: var(--ui-danger);
+  background: color-mix(in srgb, var(--ui-danger) 8%, transparent);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-4);
+}
+
+.scroll > .card {
+  width: min(100%, 860px);
+  margin-inline: auto;
+}
+
+.head h2 {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+}
+
+.dates {
+  margin: var(--space-1) 0 0;
+  color: var(--ui-muted);
+  font-size: var(--text-footnote);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.pending {
+  margin: var(--space-2) 0 0;
+  color: var(--ui-muted);
+  font-size: var(--text-footnote);
+}
+
+.section {
+  margin-top: var(--space-5);
+}
+
+.section > h3 {
+  margin: 0 0 var(--space-2);
+  color: var(--ui-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.sub {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: var(--text-secondary);
+  font-weight: 600;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--shape-s);
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(8em, 0.36fr) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.field-label {
+  color: var(--ui-muted);
+  font-size: var(--text-footnote);
+}
+
+.field-value {
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.field-value ul {
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+
+.empty-line {
+  margin: 0;
+  font-size: var(--text-secondary);
+}
+
+.note {
+  font-size: var(--text-footnote);
+}
+
+/* The card's own words, on the page as in a document. */
+.md {
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md h1,
+.md h2,
+.md h3,
+.md h4,
+.md h5,
+.md h6 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.md h1 {
+  font-size: var(--text-title);
+}
+
+.md h2 {
+  font-size: var(--text-body);
+}
+
+.md h3,
+.md h4,
+.md h5,
+.md h6 {
+  font-size: var(--text-body);
+}
+
+.md p {
+  margin: 0 0 var(--space-2);
+  white-space: pre-wrap;
+}
+
+.md ul,
+.md ol {
+  margin: 0 0 var(--space-2);
+  padding-inline-start: 1.4em;
+}
+
+.md li {
+  margin: var(--space-1) 0;
+}
+
+.md blockquote {
+  margin: 0 0 var(--space-2);
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--ui-border);
+  color: var(--ui-muted);
+}
+
+.md code {
+  padding: 0 0.25em;
+  border-radius: var(--shape-xs);
+  background: var(--ui-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+.md .md-code {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2);
+  overflow: auto;
+  border-radius: var(--shape-s);
+  background: var(--ui-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-footnote);
+  line-height: 1.55;
+}
+
+.md .md-code code {
+  padding: 0;
+  background: transparent;
+}
+
+.md hr {
+  margin: var(--space-3) 0;
+  border: 0;
+  border-top: 1px solid var(--ui-border);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--shape-s);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  text-align: start;
+  font: inherit;
+}
+
+.link-row {
+  cursor: pointer;
+}
+
+@media (any-hover: hover) {
+  .link-row:hover {
+    background: var(--ui-hover);
+  }
+}
+
+.link-row.is-missing,
+.link-row.is-missing:hover {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.row-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.row-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  color: var(--ui-muted);
+  font-size: var(--text-footnote);
+}
+
+.row-actions {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+
+.usage-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+
+.usage-summary .results {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+
+.usage-rows .usage-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--ui-border);
+  color: var(--ui-text);
+  font-size: var(--text-secondary);
+}
+
+.usage-rows .usage-row:last-child {
+  border-bottom: 0;
+}
+
+.usage-time {
+  min-width: 11em;
+  color: var(--ui-muted);
+  font-size: var(--text-footnote);
+}
+
+.usage-context {
+  flex: 1 1 12em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.usage-task {
+  color: var(--ui-muted);
+  font-size: var(--text-footnote);
+}
+
+.version-row {
+  cursor: default;
+}
+
+.diff-wrap {
+  margin-top: var(--space-3);
+}
+
+.diff-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.diff-head .sub {
+  margin: 0;
+}
+
+.diff {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2);
+  background: var(--ui-subtle);
+  border-radius: var(--shape-s);
+  font-family: var(--font-mono);
+  font-size: var(--text-footnote);
+  line-height: 1.55;
+  overflow: auto;
+  white-space: pre;
+}
+
+.diff:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+.diff .line {
+  display: block;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.diff .mark {
+  display: inline-block;
+  width: 1.5ch;
+  opacity: 0.7;
+}
+
+.diff .is-add {
+  color: var(--ui-accent);
+  background: color-mix(in srgb, var(--ui-accent) 8%, transparent);
+}
+
+.diff .is-del {
+  color: var(--ui-danger);
+  background: color-mix(in srgb, var(--ui-danger) 8%, transparent);
+}
+
+.diff .is-equal {
+  color: var(--ui-muted);
+}
+
+.diff .empty-line {
+  color: var(--ui-muted);
+}
+
+/* Phone width: one column already; the fields become lines and the
+   actions and row buttons reach the touch height. */
+@media (max-width: 720px) {
+  .scroll {
+    padding: var(--space-3);
+  }
+
+  .field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .tx-button,
+  .tx-icon-button {
+    min-height: var(--control-height);
+  }
+
+  .usage-time {
+    min-width: 0;
+  }
+
+  .row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .row-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

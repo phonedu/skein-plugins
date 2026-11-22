@@ -1,0 +1,75 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="textus-resource:detail.css" />
+  </head>
+  <body>
+    <div class="page" id="page">
+      <header class="tx-bar bar">
+        <button
+          class="tx-icon-button back"
+          id="back"
+          hidden
+          aria-label="Back"
+        >
+          <span class="tx-icon" data-icon="left"></span>
+        </button>
+        <span class="title" id="heading" data-t="detailTitle"></span>
+        <span class="tx-value crumb" id="crumb"></span>
+        <span class="tx-spacer"></span>
+        <button class="tx-icon-button" id="refresh" aria-label="Refresh">
+          <span class="tx-icon" data-icon="refresh"></span>
+        </button>
+      </header>
+      <div class="banner" id="banner" role="status" hidden></div>
+      <main class="scroll" id="main">
+        <div class="tx-empty" id="empty" hidden></div>
+        <article class="card" id="card" hidden>
+          <header class="head">
+            <h2 id="card-title"></h2>
+            <div class="meta" id="meta"></div>
+            <p class="dates" id="dates"></p>
+            <div class="actions" id="actions">
+              <button class="tx-button" id="open-card" data-t="openCard"></button>
+              <button class="tx-button" id="request" data-t="requestAction"></button>
+              <button class="tx-button" id="use" data-t="recordUseAction"></button>
+              <button class="tx-button" id="open-confirm" data-t="confirmCenter" hidden></button>
+            </div>
+            <p class="pending" id="pending" hidden></p>
+          </header>
+
+          <section class="section">
+            <h3 data-t="sectionContent"></h3>
+            <div class="fields" id="fields" hidden></div>
+            <div class="md" id="body"></div>
+          </section>
+
+          <section class="section">
+            <h3 data-t="sectionEvidence"></h3>
+            <h4 class="sub" id="sources-heading"></h4>
+            <div class="rows" id="sources"></div>
+            <h4 class="sub" id="cited-heading"></h4>
+            <div class="rows" id="cited"></div>
+          </section>
+
+          <section class="section">
+            <h3 data-t="sectionHistory"></h3>
+            <div class="usage-summary" id="usage-summary"></div>
+            <div class="rows usage-rows" id="usage"></div>
+            <h4 class="sub" id="versions-heading"></h4>
+            <div class="rows" id="versions"></div>
+            <div class="diff-wrap" id="diff-wrap" hidden>
+              <div class="diff-head">
+                <h4 class="sub" id="diff-heading"></h4>
+                <button class="tx-button" id="diff-close" data-t="diffClose"></button>
+              </div>
+              <pre class="diff" id="diff" tabindex="0"></pre>
+            </div>
+          </section>
+        </article>
+      </main>
+    </div>
+    <script src="textus-resource:detail.js"></script>
+  </body>
+</html>

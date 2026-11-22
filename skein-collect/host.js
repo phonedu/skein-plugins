@@ -255,6 +255,22 @@ const LABEL_TEXT = {
   recheck: "labelRecheck",
 };
 
+/** The trigger stages and reuse forms, in words (§4.3 of the plan). */
+const TRIGGER_LABEL = {
+  before_delivery: "triggerBeforeDelivery",
+  during_task: "triggerDuringTask",
+  after_result: "triggerAfterResult",
+  on_demand: "triggerOnDemand",
+};
+const REUSE_LABEL = {
+  checklist: "reuseChecklist",
+  template: "reuseTemplate",
+  prompt: "reusePrompt",
+  script: "reuseScript",
+  decision_table: "reuseDecisionTable",
+  doc: "reuseDoc",
+};
+
 /** The cards `{ path, frontmatter }` a card's own record; an untyped note
  *  stays `inbox`, whose valid targets are none (promotion comes later). */
 function cardRecord(card) {
@@ -298,7 +314,13 @@ function assetItems(cards, options) {
       const description = [dates, ...labels.map((key) => t(LABEL_TEXT[key]))]
         .filter(Boolean)
         .join(" · ");
-      const actions = [];
+      const actions = [
+        {
+          label: t("openDetailAction"),
+          command: "skein.collect.openDetail",
+          args: [record.path],
+        },
+      ];
       if (core && core.validTargets(record.type, record.status).length)
         actions.push({
           label: t("requestAction"),
@@ -459,6 +481,351 @@ function referencedByTasks(records) {
     .filter((record) => record.type === "task")
     .flatMap((record) => list(record.fm.source_ids).map(String));
 }
+
+// ---------------------------------------------------------------
+// A card's detail: its content, its source chain and its history
+// (D1e; §7.5 of the plan)
+// ---------------------------------------------------------------
+
+const DETAIL_VIEW = "skein.collect.detail";
+const HISTORY_LIMIT = 50;
+const USAGE_LIMIT = 100;
+
+/** The name `saveHistory`/`appendUsage` give a card's own files. */
+const safeName = (key) =>
+  text(key).replace(/[^A-Za-z0-9._-]+/g, "_") || "card";
+const historyDir = (key) => `asset-library/_history/${safeName(key)}/`;
+const usagePath = (key) => `asset-library/_usage/${safeName(key)}.jsonl`;
+
+/** The body after the front matter. */
+function bodyOf(textValue) {
+  const fm = core.splitFrontMatter(textValue);
+  return fm.start < 0
+    ? textValue
+    : fm.lines.slice(fm.bodyStart).join("\n");
+}
+
+const listText = (value) =>
+  list(value)
+    .map((item) => text(item))
+    .filter(Boolean);
+
+/** The open detail pages, by view: the card each one shows. `detailWanted`
+ *  is the card the page should show even before its frame has connected:
+ *  a tab that comes back is rebuilt with the state it saved, which may not
+ *  be the card just asked for. */
+const detailPages = new Map();
+let detailWanted = null;
+let pushDetail = async () => {};
+
+/** Whether `path` is one of the card's `_history/` snapshots. The page
+ *  sends the path back, so it is checked before a read. */
+function inHistory(key, path) {
+  const at = norm(path);
+  if (!at || at.includes("..")) return false;
+  const dir = historyDir(key);
+  return at.startsWith(dir) || at.includes(`/${dir}`);
+}
+
+/** One card's use log: `{ total, counts, rows }`, newest first. A line
+ *  that is not JSON is counted and skipped, never shown as a use. */
+async function loadUsage(key) {
+  let raw = "";
+  try {
+    raw = (await textus.files.readText(usagePath(key))) ?? "";
+  } catch {
+    raw = "";
+  }
+  const entries = [];
+  let skipped = 0;
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try {
+      const entry = JSON.parse(line);
+      if (!entry || typeof entry !== "object") throw new Error("not a use");
+      const result = text(entry.result);
+      entries.push({
+        at: text(entry.at),
+        context: text(entry.context),
+        result: ["better", "same", "worse"].includes(result) ? result : "",
+        taskId: text(entry.taskId),
+      });
+    } catch {
+      skipped += 1;
+    }
+  }
+  const counts = { better: 0, same: 0, worse: 0, none: 0 };
+  for (const entry of entries) counts[entry.result || "none"] += 1;
+  entries.reverse();
+  return {
+    total: entries.length,
+    skipped,
+    counts,
+    rows: entries.slice(0, USAGE_LIMIT),
+    truncated: entries.length > USAGE_LIMIT,
+  };
+}
+
+/** The card's `_history/` snapshots, newest first. Only the card's own
+ *  folder: `find` may return more than the glob asks for. */
+async function loadHistory(key) {
+  const dir = historyDir(key);
+  const files = await textus.files
+    .find(`${dir}*.md`)
+    .catch(() => []);
+  const own = files
+    .filter((file) => {
+      const at = norm(file.path);
+      return at.endsWith(".md") && inHistory(key, at);
+    })
+    .sort((a, b) => norm(b.path).localeCompare(norm(a.path)))
+    .slice(0, HISTORY_LIMIT);
+  const rows = [];
+  for (const file of own) {
+    const fm = await textus.files.frontmatter
+      .get(file.path)
+      .catch(() => ({}));
+    rows.push({
+      path: file.path,
+      rel: file.rel || file.path,
+      at: text(fm.updated_at) || text(fm.created_at),
+      revision: Number(fm.revision ?? 0),
+      title: text(fm.title),
+    });
+  }
+  return rows;
+}
+
+/** The first card a directly opened detail page shows: an asset first,
+ *  then a task, a judgment and a collected note, newest first. */
+function defaultDetailPath(records) {
+  const order = { asset: 0, task: 1, judgment: 2, inbox: 3 };
+  return (
+    [...records].sort(
+      (a, b) =>
+        (order[a.type] ?? 9) - (order[b.type] ?? 9) ||
+        text(b.fm.updated_at).localeCompare(text(a.fm.updated_at)),
+    )[0]?.path ?? null
+  );
+}
+
+/** Everything the detail page draws: the card's content, its sources and
+ *  the cards that cite it, its uses and its `_history/` versions. */
+async function cardDetail(cardPath) {
+  const records = await loadRecords();
+  const empty = {
+    folder: records != null,
+    now: Date.now(),
+    card: null,
+    sources: [],
+    citedBy: [],
+    usage: null,
+    history: [],
+    pending: { count: 0, items: [] },
+  };
+  if (!records) return empty;
+  const record = records.find(
+    (candidate) =>
+      candidate.path === cardPath ||
+      candidate.rel === cardPath ||
+      candidate.key === cardPath ||
+      candidate.id === cardPath,
+  );
+  if (!record) return empty;
+  const textValue = await textus.files
+    .readText(record.path)
+    .catch(() => null);
+  if (textValue == null) return empty;
+
+  const now = Date.now();
+  const fm = record.fm || {};
+  const ref = (source) => ({
+    id: source.key,
+    title: source.title,
+    type: source.type,
+    typeLabel: t(KIND_LABEL[source.type]),
+    status: source.status,
+    statusLabel: t(STATUS_LABEL[source.status] ?? source.status),
+    updated: text(source.fm.updated_at),
+    path: source.path,
+    rel: source.rel || source.path,
+  });
+  const findRecord = (id) =>
+    records.find((candidate) => candidate.key === id || candidate.id === id);
+  const sources = listText(fm.source_ids).map((id) => {
+    const source = findRecord(id);
+    return source ? ref(source) : { id, missing: true };
+  });
+  const citedBy = records
+    .filter(
+      (other) =>
+        other.key !== record.key &&
+        listText(other.fm.source_ids).some(
+          (id) => id === record.key || id === record.id,
+        ),
+    )
+    .map(ref);
+  const pending = core
+    .visiblePending(await readPending().catch(() => []), now)
+    .filter((req) => req.cardId === record.key)
+    .map((req) => ({
+      id: req.id,
+      target: req.target,
+      targetLabel: req.target ? STATUS_TARGET(req.target) : "",
+      createdAt: req.createdAt,
+    }));
+  const boundary =
+    fm.boundary && typeof fm.boundary === "object" ? fm.boundary : {};
+  const trigger =
+    fm.trigger && typeof fm.trigger === "object" ? fm.trigger : {};
+  const stage = text(trigger.stage);
+  const reuseForm = text(fm.reuse_form);
+
+  return {
+    folder: true,
+    now,
+    card: {
+      path: record.path,
+      rel: record.rel || record.path,
+      id: record.id,
+      key: record.key,
+      title: record.title,
+      type: record.type,
+      typeLabel: t(KIND_LABEL[record.type]),
+      status: record.status,
+      statusLabel: t(STATUS_LABEL[record.status] ?? record.status),
+      labels: core
+        .labelsFor(record, { now, referenced: referencedByTasks(records) })
+        .map((key) => ({ key, text: t(LABEL_TEXT[key]) })),
+      createdAt: text(fm.created_at),
+      updatedAt: text(fm.updated_at),
+      createdBy: text(fm.created_by),
+      revision: Number(fm.revision ?? 0),
+      body: bodyOf(textValue),
+      tags: listText(fm.tags),
+      boundary: {
+        appliesWhen: listText(boundary.applies_when),
+        failsWhen: listText(boundary.fails_when),
+        counterexample: text(boundary.counterexample),
+      },
+      trigger: {
+        stage,
+        label: text(trigger.label),
+        stageLabel: TRIGGER_LABEL[stage] ? t(TRIGGER_LABEL[stage]) : stage,
+      },
+      reuseForm,
+      reuseFormLabel: REUSE_LABEL[reuseForm]
+        ? t(REUSE_LABEL[reuseForm])
+        : reuseForm,
+      expectedOutcome: text(fm.expected_outcome),
+      actualOutcome: text(fm.actual_outcome),
+      variance: text(fm.variance),
+      useCount: Number(fm.use_count ?? 0),
+      verifiedCount: Number(fm.verified_count ?? 0),
+      lastUsedAt: text(fm.last_used_at),
+      canRequest: core.validTargets(record.type, record.status).length > 0,
+      canUse: record.type === "asset" && record.status === "active",
+    },
+    sources,
+    citedBy,
+    usage: await loadUsage(record.key),
+    history: await loadHistory(record.key),
+    pending: { count: pending.length, items: pending },
+  };
+}
+
+/** A snapshot against the card as it is now: the old text first, so added
+ *  lines are what the card has gained since. */
+async function versionDiff(cardPath, versionPath) {
+  const records = await loadRecords();
+  if (!records) throw fail("STORAGE_UNAVAILABLE", "no folder open");
+  const record = records.find(
+    (candidate) =>
+      candidate.path === cardPath ||
+      candidate.rel === cardPath ||
+      candidate.key === cardPath ||
+      candidate.id === cardPath,
+  );
+  if (!record) throw fail("NOT_FOUND", "no such card");
+  if (!inHistory(record.key, versionPath))
+    throw fail("PERMISSION_DENIED", "not this card's history");
+  const current = await textus.files.readText(record.path).catch(() => null);
+  const before = await textus.files.readText(versionPath).catch(() => null);
+  if (current == null || before == null)
+    throw fail("NOT_FOUND", "that version is gone");
+  const ops = core.diffLines(before, current);
+  return {
+    card: record.path,
+    version: versionPath,
+    total: ops.length,
+    ops: ops.slice(0, 600),
+  };
+}
+
+/** The detail page of a card: brought to the front if open, told which
+ *  card to show; opened on it if not. Without a card, the page opens on
+ *  its first one (from the plugin launcher). */
+async function openDetail(cardPath) {
+  if (!cardPath) {
+    await textus.layout.openView(DETAIL_VIEW, { title: t("detailTitle") });
+    return;
+  }
+  const records = await loadRecords();
+  if (!records) {
+    await textus.ui.message(t("assetNoFolder"));
+    return;
+  }
+  const record = records.find(
+    (candidate) =>
+      candidate.path === cardPath ||
+      candidate.rel === cardPath ||
+      candidate.key === cardPath ||
+      candidate.id === cardPath,
+  );
+  if (!record) {
+    await textus.ui.message(t("errMissing"), { tone: "danger" });
+    return;
+  }
+  const state = await cardDetail(record.path);
+  detailWanted = record.path;
+  if (!detailPages.size) {
+    await textus.layout.openView(DETAIL_VIEW, {
+      title: t("detailTitle"),
+      state: { path: record.path },
+    });
+    return;
+  }
+  for (const page of detailPages.values()) {
+    page.path = record.path;
+    Promise.resolve(
+      page.view.postMessage({ type: "detail", state }),
+    ).catch(() => {});
+  }
+  await textus.layout.openView(DETAIL_VIEW, { title: t("detailTitle") });
+}
+
+/** A file the detail page asks to open: the card itself, or one of its own
+ *  `_history/` snapshots - nothing else. */
+async function openDetailFile(cardPath, filePath) {
+  const records = await loadRecords();
+  if (!records) throw fail("STORAGE_UNAVAILABLE", "no folder open");
+  const record = records.find(
+    (candidate) =>
+      candidate.path === cardPath ||
+      candidate.rel === cardPath ||
+      candidate.key === cardPath ||
+      candidate.id === cardPath,
+  );
+  if (!record) throw fail("NOT_FOUND", "no such card");
+  if (
+    filePath !== record.path &&
+    filePath !== record.rel &&
+    !inHistory(record.key, filePath)
+  )
+    throw fail("PERMISSION_DENIED", "not this card's file");
+  await textus.layout.open(filePath);
+}
+
 
 // ---------------------------------------------------------------
 // The confirm center's state
@@ -1238,14 +1605,30 @@ exports.activate = function (ctx) {
       );
       return items;
     },
+    // A row opens its detail: content, source chain and history; the card
+    // itself is one button away there.
+    async onSelect(item) {
+      const path = item?.data?.path || item?.location?.path;
+      if (typeof path === "string" && path) await openDetail(path);
+    },
   });
+  pushDetail = async () => {
+    for (const page of detailPages.values()) {
+      const state = await cardDetail(page.path);
+      Promise.resolve(page.view.postMessage({ type: "detail", state })).catch(
+        () => {},
+      );
+    }
+  };
   refreshAll = async () => {
     list.refresh();
     await pushState().catch(() => {});
+    await pushDetail().catch(() => {});
   };
   const refresh = () => {
     list.refresh();
     pushState().catch(() => {});
+    pushDetail().catch(() => {});
   };
   ctx.subscriptions.push(
     list,
@@ -1301,6 +1684,9 @@ exports.activate = function (ctx) {
       await textus.layout.openView("skein.collect.confirm", {
         title: t("confirmCenter"),
       });
+      // An already-open center only comes to the front; give it the queue
+      // as it is now.
+      await pushState().catch(() => {});
     }),
   );
   ctx.subscriptions.push(
@@ -1311,6 +1697,11 @@ exports.activate = function (ctx) {
   ctx.subscriptions.push(
     textus.commands.register("skein.collect.recordUse", async (path) => {
       await recordUse(typeof path === "string" ? path : undefined);
+    }),
+  );
+  ctx.subscriptions.push(
+    textus.commands.register("skein.collect.openDetail", async (path) => {
+      await openDetail(typeof path === "string" ? path : undefined);
     }),
   );
   ctx.subscriptions.push(
@@ -1366,6 +1757,91 @@ exports.activate = function (ctx) {
       },
     }),
   );
+  // The card's own page: its content, its source chain, its uses and its
+  // `_history/` versions. It reads and asks; every write goes through the
+  // same `requestTransition` / `recordUse` as D1b.
+  ctx.subscriptions.push(
+    textus.views.registerWebview(DETAIL_VIEW, {
+      async resolve(view, context) {
+        const state = context?.state;
+        const page = {
+          view,
+          path:
+            detailWanted ??
+            (typeof state?.path === "string" && state.path
+              ? state.path
+              : null),
+        };
+        detailPages.set(view, page);
+        const send = async () => {
+          await view.postMessage({ type: "detail", state: await cardDetail(page.path) });
+        };
+        view.onDidReceiveMessage(async (message) => {
+          try {
+            switch (message?.type) {
+              case "ready":
+              case "refresh":
+                if (!page.path) page.path = defaultDetailPath((await loadRecords()) ?? []);
+                await send();
+                break;
+              case "show":
+                if (typeof message.path === "string" && message.path) {
+                  page.path = message.path;
+                  detailWanted = message.path;
+                }
+                await send();
+                break;
+              case "pin":
+                if (typeof message.path === "string" && message.path) {
+                  page.path = message.path;
+                  detailWanted = message.path;
+                }
+                break;
+              case "openDetail":
+                if (typeof message.path === "string") await openDetail(message.path);
+                break;
+              case "open":
+                if (typeof message.path === "string")
+                  await openDetailFile(page.path, message.path);
+                break;
+              case "diff":
+                if (typeof message.version === "string")
+                  await view.postMessage({
+                    type: "diff",
+                    diff: await versionDiff(
+                      String(message.card ?? page.path ?? ""),
+                      message.version,
+                    ),
+                  });
+                break;
+              case "request":
+                await requestTransition(page.path);
+                await send();
+                break;
+              case "use":
+                await recordUse(page.path);
+                await send();
+                break;
+              case "confirmCenter":
+                await textus.layout.openView("skein.collect.confirm", {
+                  title: t("confirmCenter"),
+                });
+                await pushState().catch(() => {});
+                break;
+              default:
+                break;
+            }
+          } catch (error) {
+            await view
+              .postMessage({ type: "error", message: messageOf(error) })
+              .catch(() => {});
+          }
+        });
+        view.onDidDispose(() => detailPages.delete(view));
+        view.html = await ctx.plugin.readText("detail.html");
+      },
+    }),
+  );
   // The queue as it stands: the Today status and the list's message. A
   // window restored with a folder opens it around this time; the later
   // passes cover one running before the folder was there.
@@ -1416,3 +1892,11 @@ exports.snoozeRequest = snoozeRequest;
 exports.recordUse = recordUse;
 exports.recordUseFor = recordUseFor;
 exports.messageOf = messageOf;
+exports.cardDetail = cardDetail;
+exports.loadUsage = loadUsage;
+exports.loadHistory = loadHistory;
+exports.versionDiff = versionDiff;
+exports.openDetail = openDetail;
+exports.openDetailFile = openDetailFile;
+exports.defaultDetailPath = defaultDetailPath;
+exports.inHistory = inHistory;

@@ -227,6 +227,7 @@ function harness(options = {}) {
   const notices = [];
   const confirmed = options.confirmed ?? [];
   const opened = [];
+  const openedViews = [];
   const plugin = loadPlugin(DIR, {
     l10n: { t: (key, ...args) => [key, ...args].join("|") },
     files,
@@ -239,10 +240,23 @@ function harness(options = {}) {
     },
     layout: {
       open: async (path) => void opened.push(path),
-      openView: async (id) => void opened.push(id),
+      openView: async (id, options) => {
+        opened.push(id);
+        openedViews.push({ id, options: options ?? {} });
+      },
     },
   });
-  return { plugin, files, picks, forms, messages, notices, confirmed, opened };
+  return {
+    plugin,
+    files,
+    picks,
+    forms,
+    messages,
+    notices,
+    confirmed,
+    opened,
+    openedViews,
+  };
 }
 
 async function activate(h) {
@@ -555,4 +569,233 @@ test("the confirm center's page is registered and opens as a view", async () => 
   assert.ok(h.plugin.registered.registerWebview?.has("skein.collect.confirm"));
   await h.plugin.run("skein.collect.confirm");
   assert.deepEqual(h.opened, ["skein.collect.confirm"]);
+});
+
+// ---------------------------------------------------------------
+// D1e: the card detail, the source chain, the uses and the versions
+// ---------------------------------------------------------------
+
+test("detail: a card's content, its sources and what can be done with it", async () => {
+  const h = harness();
+  await activate(h);
+  const detail = await h.plugin.exports.cardDetail(
+    "asset-library/assets/A-1.md",
+  );
+  assert.equal(detail.folder, true);
+  assert.equal(detail.card.title, "报价前检查清单");
+  assert.equal(detail.card.type, "asset");
+  assert.equal(detail.card.status, "draft");
+  assert.equal(detail.card.id, "A-1");
+  assert.equal(detail.card.revision, 3);
+  assert.equal(detail.card.body.trim(), "报价前逐项检查。");
+  assert.deepEqual(detail.card.boundary.appliesWhen, ["周期 ≥ 15 天"]);
+  assert.deepEqual(detail.card.boundary.failsWhen, ["需求方未定稿"]);
+  assert.equal(
+    detail.card.boundary.counterexample,
+    "10 天项目延期 6 天",
+  );
+  assert.equal(detail.card.trigger.stageLabel, "triggerBeforeDelivery");
+  assert.equal(detail.card.trigger.label, "报价前");
+  assert.equal(detail.card.reuseFormLabel, "reuseChecklist");
+  assert.equal(detail.card.canRequest, true);
+  assert.equal(detail.card.canUse, false);
+  assert.equal(detail.sources.length, 1);
+  assert.equal(detail.sources[0].id, "T-1");
+  assert.equal(detail.sources[0].title, "家电清洗调研");
+  assert.equal(detail.sources[0].type, "task");
+  assert.equal(detail.citedBy.length, 0);
+  assert.equal(detail.usage.total, 0);
+  assert.deepEqual(detail.history, []);
+});
+
+test("detail: the source chain runs both ways, and a missing id is shown", async () => {
+  const h = harness();
+  await activate(h);
+  const cited = await h.plugin.exports.cardDetail(
+    "asset-library/tasks/T-2.md",
+  );
+  assert.equal(cited.citedBy.length, 1);
+  assert.equal(cited.citedBy[0].title, "外部确认是主要风险");
+  assert.equal(cited.citedBy[0].type, "judgment");
+
+  h.files.parsed.set("asset-library/assets/A-1.md", {
+    ...ASSET_FM,
+    source_ids: ["T-1", "GONE-1"],
+  });
+  const missing = await h.plugin.exports.cardDetail(
+    "asset-library/assets/A-1.md",
+  );
+  assert.equal(missing.sources.length, 2);
+  assert.equal(missing.sources[1].missing, true);
+  assert.equal(missing.sources[1].id, "GONE-1");
+});
+
+test("detail: uses are read from _usage, newest first, and counted apart from verification", async () => {
+  const h = harness();
+  h.files.entries.set(
+    "asset-library/_usage/A-2.jsonl",
+    [
+      JSON.stringify({
+        at: "2026-11-20T10:00:00.000Z",
+        context: "报价前那次",
+        result: "better",
+      }),
+      JSON.stringify({
+        at: "2026-11-21T10:00:00.000Z",
+        context: "复盘时复用",
+        result: "same",
+        taskId: "T-1",
+      }),
+      "",
+      "not json",
+      JSON.stringify({ at: "2026-11-22T10:00:00.000Z", result: "sideways" }),
+    ].join("\n") + "\n",
+  );
+  await activate(h);
+  const detail = await h.plugin.exports.cardDetail(
+    "asset-library/assets/A-2.md",
+  );
+  assert.equal(detail.usage.total, 3);
+  assert.equal(detail.usage.skipped, 1);
+  assert.deepEqual(detail.usage.counts, {
+    better: 1,
+    same: 1,
+    worse: 0,
+    none: 1,
+  });
+  assert.equal(detail.usage.rows[0].at, "2026-11-22T10:00:00.000Z");
+  assert.equal(detail.usage.rows[1].context, "复盘时复用");
+  assert.equal(detail.usage.rows[1].taskId, "T-1");
+  assert.equal(detail.card.useCount, 0);
+  assert.equal(detail.card.verifiedCount, 0);
+  assert.equal(detail.card.lastUsedAt, "");
+});
+
+test("detail: versions are the card's own snapshots, by revision and time", async () => {
+  const h = harness();
+  const oldA2 = OLD_ASSET_TEXT.replace(
+    'title: "旧资产"',
+    'title: "旧资产（初版）"',
+  ).replace("revision: 1", "revision: 0");
+  h.files.entries.set(
+    "asset-library/_history/A-2/2026-11-20T10-00-00-000Z.md",
+    oldA2,
+  );
+  h.files.parsed.set("asset-library/_history/A-2/2026-11-20T10-00-00-000Z.md", {
+    ...OLD_ASSET_FM,
+    title: "旧资产（初版）",
+    revision: 0,
+  });
+  h.files.entries.set(
+    "asset-library/_history/A-1/2026-11-21T10-00-00-000Z.md",
+    "---\nid: A-1\nrevision: 9\n---\n",
+  );
+  h.files.parsed.set("asset-library/_history/A-1/2026-11-21T10-00-00-000Z.md", {
+    id: "A-1",
+    revision: 9,
+  });
+  await activate(h);
+  const detail = await h.plugin.exports.cardDetail(
+    "asset-library/assets/A-2.md",
+  );
+  assert.equal(detail.history.length, 1);
+  assert.equal(detail.history[0].revision, 0);
+  assert.equal(detail.history[0].title, "旧资产（初版）");
+  assert.equal(
+    detail.history[0].path,
+    "asset-library/_history/A-2/2026-11-20T10-00-00-000Z.md",
+  );
+});
+
+test("detail: a version diff shows the change since, and another card's version is refused", async () => {
+  const h = harness();
+  const version = "asset-library/_history/A-2/2026-11-20T10-00-00-000Z.md";
+  h.files.entries.set(
+    version,
+    OLD_ASSET_TEXT.replace('title: "旧资产"', 'title: "旧资产（初版）"').replace(
+      "revision: 1",
+      "revision: 0",
+    ),
+  );
+  await activate(h);
+  const diff = await h.plugin.exports.versionDiff(
+    "asset-library/assets/A-2.md",
+    version,
+  );
+  assert.ok(
+    diff.ops.some((op) => op.op === "del" && op.text === 'title: "旧资产（初版）"'),
+  );
+  assert.ok(
+    diff.ops.some((op) => op.op === "add" && op.text === 'title: "旧资产"'),
+  );
+  await assert.rejects(
+    () =>
+      h.plugin.exports.versionDiff(
+        "asset-library/assets/A-2.md",
+        "asset-library/assets/A-1.md",
+      ),
+    (error) => error.code === "PERMISSION_DENIED",
+  );
+  await assert.rejects(
+    () =>
+      h.plugin.exports.versionDiff(
+        "asset-library/assets/A-2.md",
+        "asset-library/_history/A-1/2026-11-21T10-00-00-000Z.md",
+      ),
+    (error) => error.code === "PERMISSION_DENIED",
+  );
+});
+
+test("detail: only the card and its own snapshots open", async () => {
+  const h = harness();
+  await activate(h);
+  await h.plugin.exports.openDetailFile(
+    "asset-library/assets/A-2.md",
+    "asset-library/assets/A-2.md",
+  );
+  assert.deepEqual(h.opened, ["asset-library/assets/A-2.md"]);
+  await assert.rejects(
+    () =>
+      h.plugin.exports.openDetailFile(
+        "asset-library/assets/A-2.md",
+        "asset-library/assets/A-1.md",
+      ),
+    (error) => error.code === "PERMISSION_DENIED",
+  );
+});
+
+test("detail: a request for the card is shown waiting, with its target", async () => {
+  const h = harness({
+    picks: ["active", ["T-1"]],
+    forms: [{ reason: "证据齐了" }],
+  });
+  await activate(h);
+  await h.plugin.run(
+    "skein.collect.requestTransition",
+    "asset-library/assets/A-1.md",
+  );
+  const detail = await h.plugin.exports.cardDetail(
+    "asset-library/assets/A-1.md",
+  );
+  assert.equal(detail.pending.count, 1);
+  assert.equal(detail.pending.items[0].targetLabel, "targetActive");
+  assert.equal(detail.card.status, "draft");
+});
+
+test("detail: a list row opens the detail view on that card", async () => {
+  const h = harness();
+  await activate(h);
+  assert.ok(h.plugin.registered.registerWebview?.has("skein.collect.detail"));
+  const provider = h.plugin.registered.registerList.get("skein.collect.assets");
+  const items = await provider.items();
+  const row = items.find((item) => item.label === "报价前检查清单");
+  assert.ok(
+    row.actions.some((action) => action.command === "skein.collect.openDetail"),
+  );
+  await provider.onSelect(row);
+  assert.equal(h.opened.at(-1), "skein.collect.detail");
+  assert.equal(
+    h.openedViews.at(-1).options.state.path,
+    "asset-library/assets/A-1.md",
+  );
 });
