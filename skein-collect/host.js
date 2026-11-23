@@ -17,6 +17,7 @@
 const t = (key, ...args) => textus.l10n.t(key, ...args);
 
 const core = exports.confirmCore;
+const review = exports.reviewCore;
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -303,7 +304,13 @@ const list = (value) =>
 function assetItems(cards, options) {
   const opts = options || {};
   return cards
-    .filter((card) => card.path && !norm(card.path).includes("/_history/") && !norm(card.path).includes("/_usage/"))
+    .filter(
+      (card) =>
+        card.path &&
+        !norm(card.path).includes("/_history/") &&
+        !norm(card.path).includes("/_usage/") &&
+        !norm(card.path).includes("/_reviews/"),
+    )
     .map((card) => {
       const record = cardRecord(card);
       const labels = core
@@ -388,7 +395,11 @@ async function loadAssetCards() {
     found
       .filter(({ path }) => {
         const at = norm(path);
-        return !at.includes("/_history/") && !at.includes("/_usage/");
+        return (
+          !at.includes("/_history/") &&
+          !at.includes("/_usage/") &&
+          !at.includes("/_reviews/")
+        );
       })
       .map(async ({ path, rel }) => {
         const frontmatter = await textus.files.frontmatter
@@ -1784,6 +1795,211 @@ exports.activate = function (ctx) {
       }
     }),
   );
+  // ---------------------------------------------------------------
+  // The monthly review (D1f): the report, its record and the backfill.
+  // ---------------------------------------------------------------
+
+  /** The month records, from asset-library/_reviews/, newest last. */
+  async function loadReviews() {
+    const files = await textus.files
+      .find("asset-library/_reviews/*.md")
+      .catch(() => []);
+    const out = [];
+    for (const file of files || []) {
+      const fm = await textus.files.frontmatter
+        .get(file.path)
+        .catch(() => ({}));
+      const month = text(fm?.month);
+      if (!/^\d{4}-\d{2}$/.test(month)) continue;
+      out.push({
+        month,
+        at: text(fm.at),
+        unused: (Array.isArray(fm.unused) ? fm.unused : []).map(String),
+      });
+    }
+    return out.sort((a, b) => a.month.localeCompare(b.month));
+  }
+
+  /** Every asset's usage lines, by id. */
+  async function usageIndex(records) {
+    const index = {};
+    for (const record of records) {
+      if (record.type !== "asset") continue;
+      index[record.id] = (await loadUsage(record.key)).rows;
+    }
+    return index;
+  }
+
+  /** The report the review page draws, plus this month's record when it
+   *  has one. */
+  async function reviewState() {
+    const records = (await loadRecords()) ?? [];
+    const reviews = await loadReviews();
+    const report = review.buildReport(
+      records,
+      await usageIndex(records),
+      reviews,
+      Date.now(),
+    );
+    const record = reviews.find((r) => r.month === report.month);
+    return {
+      ...report,
+      done: Boolean(record),
+      recordPath: record ? review.reviewPath(report.month) : null,
+      recordAt: record?.at || null,
+    };
+  }
+
+  /** Writes the month's record; a second completion updates it in place. */
+  async function completeReview(message) {
+    const state = await reviewState();
+    const textValue = review.reviewRecord(state, {
+      at: isoLocal(Date.now()),
+      decided: (Array.isArray(message?.decided) ? message.decided : []).map(String),
+      judgmentAnswer: text(message?.answers?.judgment),
+      unusedAnswer: text(message?.answers?.unused),
+      fieldAnswer: text(message?.answers?.fields),
+    });
+    const path = review.reviewPath(state.month);
+    if (await textus.files.stat(path)) await textus.files.writeText(path, textValue);
+    else await textus.files.create(path, textValue);
+    await appendAudit({
+      kind: "review",
+      month: state.month,
+      unused: state.stale.length,
+    });
+    await refresh();
+    return path;
+  }
+
+  /** `YYYY-MM-DD` at local noon, between the card's creation and today;
+   *  null when it cannot be one. */
+  function backfillAt(day, created) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text(day));
+    if (!match) return null;
+    const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
+    const at = new Date(y, m - 1, d, 12, 0, 0);
+    if (
+      at.getFullYear() !== y ||
+      at.getMonth() !== m - 1 ||
+      at.getDate() !== d
+    )
+      return null;
+    const today = new Date();
+    if (at.getTime() > today.getTime()) return null;
+    const born = Date.parse(text(created));
+    if (Number.isFinite(born)) {
+      const start = new Date(born);
+      start.setHours(0, 0, 0, 0);
+      if (at.getTime() < start.getTime()) return null;
+    }
+    return isoLocal(at.getTime());
+  }
+
+  /** A use the user did outside the tools, recorded later (the review's
+   *  fix-up). No confirmation: a use is not a status change. */
+  async function backfillUse(cardPath) {
+    const records = await loadRecords();
+    if (!records) {
+      await textus.ui.message(t("assetNoFolder"));
+      return;
+    }
+    const record = records.find(
+      (candidate) =>
+        candidate.key === text(cardPath) ||
+        candidate.id === text(cardPath) ||
+        candidate.path === text(cardPath),
+    );
+    if (!record) {
+      await textus.ui.message(t("errMissing"), { tone: "danger" });
+      return;
+    }
+    if (record.type !== "asset" || record.status !== "active") {
+      await textus.ui.message(t("errActiveOnly"), { tone: "danger" });
+      return;
+    }
+    const form = await textus.ui.form({
+      title: t("backfillTitle", record.title),
+      okLabel: t("backfillSubmit"),
+      fields: [
+        {
+          key: "at",
+          type: "text",
+          label: t("backfillDate"),
+          placeholder: "YYYY-MM-DD",
+        },
+        { key: "context", type: "text", label: t("backfillContext") },
+        {
+          key: "result",
+          type: "text",
+          label: t("backfillResult"),
+          placeholder: "better / same / worse",
+        },
+      ],
+    });
+    if (!form) return;
+    const at = backfillAt(form.at, record.fm.created_at);
+    if (!at) {
+      await textus.ui.message(t("backfillBadDate"), { tone: "warning" });
+      return;
+    }
+    const context = text(form.context);
+    if (context.length > 200) {
+      await textus.ui.message(t("backfillBadContext"), { tone: "warning" });
+      return;
+    }
+    const result = text(form.result);
+    if (result && !["better", "same", "worse"].includes(result)) {
+      await textus.ui.message(t("backfillBadResult"), { tone: "warning" });
+      return;
+    }
+    let counts = null;
+    await textus.files.process(record.path, async (current) => {
+      const status = core.readField(current, "status");
+      const type = core.readField(current, "type") || "asset";
+      if (type !== "asset" || status !== "active")
+        throw fail("INVALID_STATE", "not an active asset");
+      await saveHistory(record.key, current);
+      const next = core.backfillUse(current, {
+        at,
+        now: isoLocal(Date.now()),
+      });
+      counts = {
+        useCount: Number(core.readRawField(next, "use_count") ?? 0),
+        verifiedCount: Number(core.readRawField(next, "verified_count") ?? 0),
+      };
+      return next;
+    });
+    try {
+      await appendUsage(record.key, {
+        at,
+        context: context || undefined,
+        result: result || undefined,
+      });
+    } catch {
+      // The counters are on the card; a failed log line does not undo them.
+    }
+    await appendAudit({
+      kind: "use",
+      cardId: record.key,
+      result: result || null,
+      origin: "manual",
+      at,
+    });
+    await refresh();
+    await textus.ui.notice(
+      t("backfillSaved", record.title, String(counts?.useCount ?? 0)),
+    );
+  }
+
+  ctx.subscriptions.push(
+    textus.commands.register("skein.collect.review", async () => {
+      await textus.layout.openView("skein.collect.review", {
+        title: t("reviewTitle"),
+      });
+      await pushReview().catch(() => {});
+    }),
+  );
   ctx.subscriptions.push(
     textus.commands.register("skein.collect.confirm", async () => {
       await textus.layout.openView("skein.collect.confirm", {
@@ -1807,6 +2023,53 @@ exports.activate = function (ctx) {
   ctx.subscriptions.push(
     textus.commands.register("skein.collect.openDetail", async (path) => {
       await openDetail(typeof path === "string" ? path : undefined);
+    }),
+  );
+  // The review page, told its report on ready (and after every action).
+  async function pushReview(view) {
+    const state = await reviewState();
+    return view.postMessage(withTokens({ type: "review", state }));
+  }
+
+  ctx.subscriptions.push(
+    textus.views.registerWebview("skein.collect.review", {
+      async resolve(view) {
+        // The frame's look first: the first reply carries it.
+        await hostTokens();
+        view.onDidReceiveMessage(async (message) => {
+          try {
+            switch (message?.type) {
+              case "ready":
+              case "refresh":
+                await pushReview(view);
+                break;
+              case "open":
+                if (typeof message.path === "string")
+                  await textus.layout.open(message.path);
+                break;
+              case "backfill":
+                if (typeof message.path === "string")
+                  await backfillUse(message.path);
+                await pushReview(view);
+                break;
+              case "deprecate":
+                if (typeof message.path === "string")
+                  await requestTransition(message.path);
+                await pushReview(view);
+                break;
+              case "complete":
+                await completeReview(message);
+                await pushReview(view);
+                break;
+            }
+          } catch (error) {
+            await view
+              .postMessage({ type: "error", message: messageOf(error) })
+              .catch(() => {});
+          }
+        });
+        view.html = await ctx.plugin.readText("review.html");
+      },
     }),
   );
   ctx.subscriptions.push(

@@ -1,0 +1,223 @@
+/* The monthly review page (D1f): a page of the host's, so its paper, ink,
+   bars and controls are the tokens the host lays on the frame. */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--doc-bg, var(--ui-bg));
+  color: var(--doc-text, var(--ui-text));
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+}
+
+.bar {
+  flex: 0 0 var(--bar-height);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-3);
+  border-bottom: 1px solid var(--ui-border);
+  background: var(--ui-bg);
+  color: var(--ui-text);
+}
+
+.title {
+  font-weight: 600;
+  font-size: var(--text-body);
+}
+
+.count {
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tx-spacer {
+  flex: 1;
+}
+
+.banner {
+  margin: var(--space-2) var(--space-4) 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--shape-s);
+  background: var(--ui-subtle);
+  color: var(--ui-text);
+  font-size: var(--text-footnote);
+}
+
+.banner[data-tone="danger"] {
+  background: color-mix(in srgb, var(--ui-danger) 10%, transparent);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4) var(--space-6);
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--shape-s);
+  background: var(--ui-subtle);
+}
+
+.metric-label {
+  color: var(--ui-muted);
+  font-size: var(--text-caption);
+}
+
+.metric-value {
+  font-size: var(--text-title);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-detail {
+  color: var(--ui-muted);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.group {
+  margin-top: var(--space-4);
+}
+
+.group h2 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-title);
+  font-weight: 600;
+}
+
+.hint {
+  margin: 0 0 var(--space-2);
+  color: var(--ui-muted);
+  font-size: var(--text-footnote);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--shape-s);
+  background: var(--ui-bg);
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+}
+
+.row + .row {
+  border-top: 1px solid var(--ui-border);
+}
+
+.row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.row-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-meta,
+.row-sub {
+  color: var(--ui-muted);
+  font-size: var(--text-footnote);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-sub {
+  color: var(--ui-text);
+  opacity: 0.75;
+}
+
+.empty {
+  padding: var(--space-3);
+  color: var(--ui-muted);
+  font-size: var(--text-footnote);
+}
+
+.meter {
+  flex: 0 0 96px;
+  height: 6px;
+  border-radius: var(--shape-pill);
+  background: var(--ui-subtle);
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  background: var(--ui-accent);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+  color: var(--ui-muted);
+  font-size: var(--text-footnote);
+}
+
+.field textarea {
+  min-height: 48px;
+  padding: var(--space-2);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--shape-s);
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: var(--text-body);
+  resize: vertical;
+}
+
+.field textarea:focus {
+  outline: 2px solid color-mix(in srgb, var(--ui-accent) 40%, transparent);
+  outline-offset: -1px;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.saved {
+  color: var(--ui-muted);
+  font-size: var(--text-footnote);
+}
+
+.tx-button.primary {
+  background: var(--ui-accent);
+  color: var(--ui-bg);
+  border-color: transparent;
+}
+
+.tx-button.primary:disabled {
+  opacity: 0.5;
+}

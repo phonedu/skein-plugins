@@ -457,6 +457,23 @@
     });
   }
 
+  /** A use recorded by hand later (the review's fix-up): the counter moves,
+   *  and `last_used_at` stays the later of the two - a backdated use never
+   *  pulls the date back over a newer one. */
+  function backfillUse(textValue, options) {
+    const opts = options || {};
+    const at = opts.at || opts.now;
+    const count = Number(readRawField(textValue, "use_count") ?? 0) + 1;
+    const previous = readField(textValue, "last_used_at");
+    const keep =
+      previous && Date.parse(previous) > Date.parse(at) ? previous : at;
+    return setFields(textValue, {
+      use_count: count,
+      last_used_at: keep,
+      updated_at: opts.now,
+    });
+  }
+
   // ---------------------------------------------------------------
   // Labels (ruling 26; theory §4 and §7.5)
   // ---------------------------------------------------------------
@@ -685,6 +702,7 @@
     LIMITS,
     applyPatch,
     recordUse,
+    backfillUse,
     daysSince,
     labelsFor,
     PENDING_TTL,

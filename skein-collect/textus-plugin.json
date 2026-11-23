@@ -1,7 +1,7 @@
 {
   "id": "skein.collect",
   "name": "%name%",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "publisher": "skein",
   "description": "%description%",
   "license": "MIT",
@@ -12,7 +12,12 @@
     "desktop",
     "ios"
   ],
-  "main": ["confirm-core.js", "tools.js", "host.js"],
+  "main": [
+    "confirm-core.js",
+    "review-core.js",
+    "tools.js",
+    "host.js"
+  ],
   "permissions": [
     "files.read",
     "files.write",
@@ -36,6 +41,10 @@
       {
         "command": "skein.collect.recordUse",
         "title": "%recordUseAction%"
+      },
+      {
+        "command": "skein.collect.review",
+        "title": "%reviewTitle%"
       }
     ],
     "menus": {
@@ -51,6 +60,9 @@
         },
         {
           "command": "skein.collect.recordUse"
+        },
+        {
+          "command": "skein.collect.review"
         }
       ]
     },
@@ -71,6 +83,11 @@
         "id": "skein.collect.detail",
         "title": "%detailTitle%",
         "type": "webview"
+      },
+      {
+        "id": "skein.collect.review",
+        "title": "%reviewTitle%",
+        "type": "webview"
       }
     ],
     "aiTools": [
@@ -81,10 +98,19 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "query": { "type": "string", "maxLength": 200 },
+            "query": {
+              "type": "string",
+              "maxLength": 200
+            },
             "types": {
               "type": "array",
-              "items": { "enum": ["task", "judgment", "asset"] }
+              "items": {
+                "enum": [
+                  "task",
+                  "judgment",
+                  "asset"
+                ]
+              }
             },
             "statuses": {
               "type": "array",
@@ -101,8 +127,14 @@
                 ]
               }
             },
-            "updatedAfter": { "type": "string" },
-            "limit": { "type": "integer", "minimum": 1, "maximum": 50 }
+            "updatedAfter": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
           }
         }
       },
@@ -112,10 +144,16 @@
         "parameters": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["id"],
+          "required": [
+            "id"
+          ],
           "properties": {
-            "id": { "type": "string" },
-            "includeHistory": { "type": "boolean" }
+            "id": {
+              "type": "string"
+            },
+            "includeHistory": {
+              "type": "boolean"
+            }
           }
         }
       },
@@ -125,7 +163,9 @@
         "parameters": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["stage"],
+          "required": [
+            "stage"
+          ],
           "properties": {
             "stage": {
               "enum": [
@@ -135,8 +175,14 @@
                 "on_demand"
               ]
             },
-            "taskType": { "type": "string" },
-            "limit": { "type": "integer", "minimum": 1, "maximum": 20 }
+            "taskType": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
           }
         }
       },
@@ -146,19 +192,48 @@
         "parameters": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "title", "body", "sourceIds", "requestId"],
+          "required": [
+            "type",
+            "title",
+            "body",
+            "sourceIds",
+            "requestId"
+          ],
           "properties": {
-            "type": { "enum": ["task", "judgment", "asset"] },
-            "title": { "type": "string", "maxLength": 120 },
-            "body": { "type": "string", "maxLength": 20000 },
+            "type": {
+              "enum": [
+                "task",
+                "judgment",
+                "asset"
+              ]
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "body": {
+              "type": "string",
+              "maxLength": 20000
+            },
             "sourceIds": {
               "type": "array",
               "maxItems": 20,
-              "items": { "type": "string" }
+              "items": {
+                "type": "string"
+              }
             },
-            "tags": { "type": "array", "items": { "type": "string" } },
-            "rationale": { "type": "string" },
-            "expectedOutcome": { "type": "string" },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "rationale": {
+              "type": "string"
+            },
+            "expectedOutcome": {
+              "type": "string"
+            },
             "boundary": {
               "type": "object",
               "additionalProperties": false,
@@ -166,14 +241,20 @@
                 "appliesWhen": {
                   "type": "array",
                   "maxItems": 10,
-                  "items": { "type": "string" }
+                  "items": {
+                    "type": "string"
+                  }
                 },
                 "failsWhen": {
                   "type": "array",
                   "maxItems": 10,
-                  "items": { "type": "string" }
+                  "items": {
+                    "type": "string"
+                  }
                 },
-                "counterexample": { "type": "string" }
+                "counterexample": {
+                  "type": "string"
+                }
               }
             },
             "trigger": {
@@ -188,7 +269,10 @@
                     "on_demand"
                   ]
                 },
-                "label": { "type": "string", "maxLength": 40 }
+                "label": {
+                  "type": "string",
+                  "maxLength": 40
+                }
               }
             },
             "reuseForm": {
@@ -201,7 +285,9 @@
                 "doc"
               ]
             },
-            "requestId": { "type": "string" }
+            "requestId": {
+              "type": "string"
+            }
           }
         }
       },
@@ -219,8 +305,13 @@
             "requestId"
           ],
           "properties": {
-            "id": { "type": "string" },
-            "expectedRevision": { "type": "integer", "minimum": 0 },
+            "id": {
+              "type": "string"
+            },
+            "expectedRevision": {
+              "type": "integer",
+              "minimum": 0
+            },
             "patches": {
               "type": "array",
               "minItems": 1,
@@ -228,7 +319,10 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["field", "after"],
+                "required": [
+                  "field",
+                  "after"
+                ],
                 "properties": {
                   "field": {
                     "enum": [
@@ -249,26 +343,46 @@
                   },
                   "before": {
                     "oneOf": [
-                      { "type": "string" },
-                      { "type": "array", "items": { "type": "string" } }
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
                     ]
                   },
                   "after": {
                     "oneOf": [
-                      { "type": "string" },
-                      { "type": "array", "items": { "type": "string" } }
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
                     ]
                   }
                 }
               }
             },
-            "rationale": { "type": "string" },
+            "rationale": {
+              "type": "string"
+            },
             "evidenceIds": {
               "type": "array",
               "maxItems": 20,
-              "items": { "type": "string" }
+              "items": {
+                "type": "string"
+              }
             },
-            "requestId": { "type": "string" }
+            "requestId": {
+              "type": "string"
+            }
           }
         }
       },
@@ -287,8 +401,13 @@
             "requestId"
           ],
           "properties": {
-            "id": { "type": "string" },
-            "expectedRevision": { "type": "integer", "minimum": 0 },
+            "id": {
+              "type": "string"
+            },
+            "expectedRevision": {
+              "type": "integer",
+              "minimum": 0
+            },
             "target": {
               "enum": [
                 "active",
@@ -299,13 +418,19 @@
                 "deprecated"
               ]
             },
-            "reason": { "type": "string" },
+            "reason": {
+              "type": "string"
+            },
             "evidenceIds": {
               "type": "array",
               "maxItems": 20,
-              "items": { "type": "string" }
+              "items": {
+                "type": "string"
+              }
             },
-            "requestId": { "type": "string" }
+            "requestId": {
+              "type": "string"
+            }
           }
         }
       },
@@ -315,13 +440,31 @@
         "parameters": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["assetId", "requestId"],
+          "required": [
+            "assetId",
+            "requestId"
+          ],
           "properties": {
-            "assetId": { "type": "string" },
-            "context": { "type": "string", "maxLength": 200 },
-            "result": { "enum": ["better", "same", "worse"] },
-            "taskId": { "type": "string" },
-            "requestId": { "type": "string" }
+            "assetId": {
+              "type": "string"
+            },
+            "context": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "result": {
+              "enum": [
+                "better",
+                "same",
+                "worse"
+              ]
+            },
+            "taskId": {
+              "type": "string"
+            },
+            "requestId": {
+              "type": "string"
+            }
           }
         }
       }
@@ -451,11 +594,11 @@
       "fieldApplies": "Where it applies",
       "fieldFails": "Where it fails",
       "fieldCounterexample": "Counterexample",
-      "fieldTrigger": "Trigger",
-      "fieldReuseForm": "Reuse form",
-      "fieldExpected": "Expected outcome",
-      "fieldActual": "Actual outcome",
-      "fieldVariance": "Variance",
+      "fieldTrigger": "trigger",
+      "fieldReuseForm": "reuse_form",
+      "fieldExpected": "expected_outcome",
+      "fieldActual": "actual_outcome",
+      "fieldVariance": "variance",
       "fieldEmpty": "Not filled",
       "bodyEmpty": "The card has no body text.",
       "bodyTruncated": "The body is too long; only its start is shown.",
@@ -490,7 +633,39 @@
       "versionCompare": "Compare",
       "versionOpen": "Open",
       "diffHeading": "Compared with the current version",
-      "diffClose": "Close"
+      "diffClose": "Close",
+      "reviewTitle": "Monthly review",
+      "reviewMetricReuse": "Reuse",
+      "reviewMetricSuccess": "Reuse success",
+      "reviewMetricLedger": "Ledger",
+      "reviewQ1": "Which judgment was disproved by a result?",
+      "reviewQ1Hint": "Confirmed judgments that a task with a variance cites.",
+      "reviewQ2": "Which asset was never used?",
+      "reviewStale": "Stale (30 days unused)",
+      "reviewRecheck": "Recheck (90 days unreferenced)",
+      "reviewQ3": "Which field is almost never filled?",
+      "reviewAnswers": "This month's answers",
+      "reviewOpen": "View",
+      "reviewBackfill": "Backfill a use…",
+      "reviewDeprecate": "Ask to deprecate…",
+      "reviewComplete": "Complete this review",
+      "reviewSaved": "Saved for {0}",
+      "reviewEmpty": "Nothing here.",
+      "reviewDays": "{0} days",
+      "reviewCycles": "{0} reviews unused",
+      "reviewFieldEmpty": "{0} of {1} empty",
+      "fieldSourceIds": "source_ids",
+      "fieldBoundary": "boundary",
+      "backfillTitle": "Backfill a use: {0}",
+      "backfillDate": "Date (YYYY-MM-DD)",
+      "backfillContext": "Where it was used",
+      "backfillResult": "Result (better / same / worse)",
+      "backfillSubmit": "Record",
+      "backfillSaved": "Use recorded: {0} ({1} in all)",
+      "backfillBadDate": "A date between the card's creation and today.",
+      "backfillBadContext": "Where it was used is too long.",
+      "backfillBadResult": "Result is better, same or worse.",
+      "errActiveOnly": "Only an active asset records uses."
     },
     "zh": {
       "name": "Skein 收集",
@@ -654,7 +829,39 @@
       "versionCompare": "对比",
       "versionOpen": "打开",
       "diffHeading": "与当前版本对比",
-      "diffClose": "收起"
+      "diffClose": "收起",
+      "reviewTitle": "月度复盘",
+      "reviewMetricReuse": "复用率",
+      "reviewMetricSuccess": "复用成功率",
+      "reviewMetricLedger": "台账率",
+      "reviewQ1": "哪条判断被结果证伪了？",
+      "reviewQ1Hint": "有偏差的任务引用过的 confirmed 判断。",
+      "reviewQ2": "哪个资产一次都没被用过？",
+      "reviewStale": "待淘汰（30 天未复用）",
+      "reviewRecheck": "复查（90 天未被引用）",
+      "reviewQ3": "哪个字段几乎没人填？",
+      "reviewAnswers": "本月回答",
+      "reviewOpen": "查看",
+      "reviewBackfill": "补记一次使用…",
+      "reviewDeprecate": "请求弃用…",
+      "reviewComplete": "完成本月复盘",
+      "reviewSaved": "{0} 已记录",
+      "reviewEmpty": "暂无。",
+      "reviewDays": "{0} 天",
+      "reviewCycles": "{0} 次复盘未复用",
+      "reviewFieldEmpty": "{0}/{1} 空",
+      "fieldSourceIds": "source_ids",
+      "fieldBoundary": "适用边界",
+      "backfillTitle": "补记一次使用：{0}",
+      "backfillDate": "日期（YYYY-MM-DD）",
+      "backfillContext": "在哪里用的",
+      "backfillResult": "结果（better / same / worse）",
+      "backfillSubmit": "记录",
+      "backfillSaved": "已记录使用：{0}（累计 {1} 次）",
+      "backfillBadDate": "日期需在卡片创建日与今天之间。",
+      "backfillBadContext": "使用场景太长。",
+      "backfillBadResult": "结果只能是 better、same 或 worse。",
+      "errActiveOnly": "只有 active 资产可以记录使用。"
     }
   }
 }

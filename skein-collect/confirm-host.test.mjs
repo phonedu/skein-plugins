@@ -1039,3 +1039,107 @@ test("detail: a card asked for with no page wins over the tab's old state", asyn
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.equal(view.messages.at(-1).state.card.id, "A-1");
 });
+
+// ---------------------------------------------------------------
+// D1f: the monthly review, its record and the backfill
+// ---------------------------------------------------------------
+
+test("review: the page gets the report, the record is written, a use is backfilled", async () => {
+  const h = harness({
+    forms: [
+      { at: "2026-11-10", context: "手动复用", result: "better" },
+    ],
+    confirmed: [true],
+  });
+  // A 60-day-old asset no review found used, and two months naming it.
+  h.files.entries.set(
+    "asset-library/assets/A-9.md",
+    [
+      "---",
+      'id: "A-9"',
+      'title: "旧清单"',
+      "type: asset",
+      "status: active",
+      "created_at: 2026-09-01T09:00:00+08:00",
+      "revision: 1",
+      "use_count: 0",
+      "---",
+      "",
+      "body",
+      "",
+    ].join("\n"),
+  );
+  h.files.parsed.set("asset-library/assets/A-9.md", {
+    id: "A-9",
+    title: "旧清单",
+    type: "asset",
+    status: "active",
+    created_at: "2026-09-01T09:00:00+08:00",
+    revision: 1,
+    use_count: 0,
+  });
+  h.files.entries.set(
+    "asset-library/_reviews/2026-10.md",
+    "---\ntype: review\nmonth: 2026-10\nunused:\n  - \"A-9\"\n---\n",
+  );
+  h.files.parsed.set("asset-library/_reviews/2026-10.md", {
+    month: "2026-10",
+    unused: ["A-9"],
+  });
+  h.files.entries.set(
+    "asset-library/_reviews/2026-09.md",
+    "---\ntype: review\nmonth: 2026-09\nunused:\n  - \"A-9\"\n---\n",
+  );
+  h.files.parsed.set("asset-library/_reviews/2026-09.md", {
+    month: "2026-09",
+    unused: ["A-9"],
+  });
+  await activate(h);
+
+  const provider = h.plugin.registered.registerWebview.get(
+    "skein.collect.review",
+  );
+  assert.ok(provider, "the review view is registered");
+  const page = fakeDetailView();
+  await provider.resolve(page.view);
+  page.send({ type: "ready" });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  const report = page.messages.find((m) => m.type === "review");
+  assert.ok(report, "a report arrives");
+  assert.equal(report.state.month, "2026-11");
+  assert.equal(report.state.done, false);
+  const stale = report.state.stale.find((row) => row.id === "A-9");
+  assert.ok(stale, "the stale asset is listed");
+  assert.equal(stale.cycles, 2);
+  assert.ok(report.state.unused.some((row) => row.id === "A-9"));
+
+  // Completing the month writes the record, decisions and answers alike.
+  page.send({
+    type: "complete",
+    decided: ["A-9: deprecate requested"],
+    answers: {
+      judgment: "无",
+      unused: "A-9",
+      fields: "variance",
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  const record = h.files.entries.get("asset-library/_reviews/2026-11.md");
+  assert.ok(record, "the month's record is written");
+  assert.match(record, /\nmonth: 2026-11\n/);
+  assert.match(record, /\n  - "A-9"\n/);
+  assert.match(record, /\n  - "A-9: deprecate requested"\n/);
+  assert.match(record, /\nA-9\n/);
+
+  // A use done outside the tools, recorded later: counters move, the
+  // usage line keeps the day it happened.
+  page.send({ type: "backfill", path: "asset-library/assets/A-9.md" });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  const card = h.files.entries.get("asset-library/assets/A-9.md");
+  assert.match(card, /\nuse_count: 1\n/);
+  assert.match(card, /\nlast_used_at: 2026-11-10T12:00:00\+08:00\n/);
+  const usage = h.files.entries.get("asset-library/_usage/A-9.jsonl");
+  assert.match(usage, /"at":"2026-11-10T12:00:00\+08:00"/);
+  assert.match(usage, /"context":"手动复用"/);
+  assert.match(usage, /"result":"better"/);
+});

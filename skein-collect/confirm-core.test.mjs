@@ -456,3 +456,31 @@ test("tokens: a page takes the document's paper, falling back to the frame", () 
   assert.equal(fallback["--doc-bg"], "rgb(240, 241, 243)");
   assert.equal(fallback["--doc-text"], "rgb(28, 33, 40)");
 });
+
+test("backfill: the counter moves, last_used_at never goes back", () => {
+  const CARD = [
+    "---",
+    'id: "A-1"',
+    "use_count: 2",
+    "last_used_at: 2026-11-20T10:00:00+08:00",
+    "updated_at: 2026-11-20T10:00:00+08:00",
+    "---",
+    "",
+    "body",
+    "",
+  ].join("\n");
+  // A use from the 18th: counted, but the 20th stays the last use.
+  const older = core.backfillUse(CARD, {
+    at: "2026-11-18T12:00:00+08:00",
+    now: "2026-11-23T10:00:00+08:00",
+  });
+  assert.match(older, /\nuse_count: 3\n/);
+  assert.match(older, /\nlast_used_at: 2026-11-20T10:00:00\+08:00\n/);
+  // A use from the 22nd becomes the last use.
+  const newer = core.backfillUse(CARD, {
+    at: "2026-11-22T12:00:00+08:00",
+    now: "2026-11-23T10:00:00+08:00",
+  });
+  assert.match(newer, /\nlast_used_at: 2026-11-22T12:00:00\+08:00\n/);
+  assert.match(newer, /\nupdated_at: 2026-11-23T10:00:00\+08:00\n/);
+});
