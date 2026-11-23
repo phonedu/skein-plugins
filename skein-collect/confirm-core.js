@@ -596,6 +596,76 @@
     });
   }
 
+  // ---------------------------------------------------------------
+  // The host's look, for a webview frame: the open colours
+  // the host answers with become the frame's variables; the in-betweens
+  // the open set doesn't carry are mixed from the three it does.
+  // ---------------------------------------------------------------
+
+  /** `ink` over `paper` at `weight`, as rgb() - answers parse rgb strings. */
+  function mixColor(ink, paper, weight) {
+    const parse = (v) =>
+      (String(v || "").match(/\d+/g) || []).slice(0, 3).map(Number);
+    const a = parse(ink);
+    const b = parse(paper);
+    const out = a.map((n, i) => Math.round(n * weight + b[i] * (1 - weight)));
+    return `rgb(${out[0]}, ${out[1]}, ${out[2]})`;
+  }
+
+  /** The static tiers a frame lays under the colours: the contract's
+   *  desktop values, the plugin's own, not scaled by the host. */
+  const TOKEN_TIERS = {
+    "--font-sans":
+      'system-ui, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif',
+    "--font-mono": 'ui-monospace, "Cascadia Mono", Consolas, monospace',
+    "--text-caption": "12px",
+    "--text-footnote": "13px",
+    "--text-secondary": "15px",
+    "--text-body": "15px",
+    "--text-title": "17px",
+    "--space-1": "4px",
+    "--space-2": "8px",
+    "--space-3": "12px",
+    "--space-4": "16px",
+    "--space-5": "20px",
+    "--space-6": "24px",
+    "--shape-xs": "4px",
+    "--shape-s": "8px",
+    "--bar-height": "40px",
+    "--control-height": "34px",
+  };
+
+  /** The frame's variables from the host's `colors()` answer: the open
+   *  three straight, the in-betweens mixed, danger from the red tone. */
+  function tokenVars(colors) {
+    const c = colors || {};
+    const bg = c["--ui-bg"] || "#ffffff";
+    const text = c["--ui-text"] || "#1f1b16";
+    const muted = mixColor(text, bg, 0.62);
+    return {
+      "--ui-bg": bg,
+      "--ui-text": text,
+      "--ui-surface": bg,
+      "--ui-muted": muted,
+      "--ui-border": mixColor(text, bg, 0.16),
+      "--ui-subtle": mixColor(text, bg, 0.06),
+      "--ui-hover": mixColor(text, bg, 0.08),
+      "--ui-accent": c["--ui-accent"] || mixColor(text, bg, 0.7),
+      "--ui-danger": c["--tone-red"] || "#b3261e",
+      // A plugin page opened as a tab is a page, not a frame panel: the
+      // official plugin pages (kanban, canvas) paint the document's paper.
+      "--doc-bg": c["--doc-bg"] || bg,
+      "--doc-text": c["--doc-text"] || text,
+      "--doc-muted": c["--doc-muted"] || muted,
+      "--doc-accent": c["--doc-accent"] || c["--ui-accent"] || mixColor(text, bg, 0.7),
+    };
+  }
+
+  /** Everything a frame's root needs: colours plus the static tiers. */
+  function hostTokens(colors) {
+    return { ...tokenVars(colors), ...TOKEN_TIERS };
+  }
+
   exports.confirmCore = {
     splitFrontMatter,
     findField,
@@ -629,5 +699,9 @@
     findPending,
     revisionChanged,
     proposedText,
+    mixColor,
+    tokenVars,
+    hostTokens,
+    TOKEN_TIERS,
   };
 })();

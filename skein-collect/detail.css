@@ -12,8 +12,8 @@ body {
 }
 
 body {
-  background: var(--ui-bg);
-  color: var(--ui-text);
+  background: var(--doc-bg, var(--ui-bg));
+  color: var(--doc-text, var(--ui-text));
   font-family: var(--font-sans);
   font-size: var(--text-body);
 }

@@ -2,6 +2,17 @@
 // what the user chose; it reads no files and decides nothing about the
 // state machine. Buttons, fields and lists are Textus's own controls.
 const api = acquireTextusApi();
+/** Lays the host's look on this frame: the variables the styles read, from
+ *  the tokens the host stamps its messages with. No
+ *  tokens yet (an older host): the styles' own fallbacks stand. */
+function applyTokens(vars) {
+  if (!vars) return;
+  const root = document.documentElement;
+  for (const [name, value] of Object.entries(vars)) {
+    root.style.setProperty(name, value);
+  }
+}
+
 const t = (key, ...args) => api.t(key, ...args);
 
 const el = (id) => document.getElementById(id);
@@ -439,7 +450,10 @@ const listen =
     ? api.onDidReceiveMessage.bind(api)
     : api.onMessage.bind(api);
 listen((message) => {
-  if (message?.type === "state") {
+  if (message?.type === "tokens") {
+    applyTokens(message.vars);
+  } else if (message?.type === "state") {
+    applyTokens(message.tokens);
     state = message.state || state;
     busy = false;
     clearTimeout(busyTimer);

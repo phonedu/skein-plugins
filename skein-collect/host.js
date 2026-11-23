@@ -821,10 +821,11 @@ async function openDetail(cardPath) {
   // The open pages are told and save the card themselves; no wanted card is
   // left for a later remount of a page that has since moved on.
   detailWanted = null;
+  await hostTokens();
   for (const page of detailPages.values()) {
     page.path = record.path;
     Promise.resolve(
-      page.view.postMessage({ type: "detail", state }),
+      page.view.postMessage(withTokens({ type: "detail", state })),
     ).catch(() => {});
   }
   await textus.layout.openView(DETAIL_VIEW, { title: t("detailTitle") });
@@ -960,6 +961,49 @@ async function confirmState() {
 // The open confirm-center pages, told when the queue or a card changes.
 const pages = new Set();
 
+// The host's look for the webview frames: the open
+// colours exactly as the window renders them now, the in-betweens the open
+// set doesn't carry mixed from the three, the contract's static tiers
+// under. Cached; laid again when the host's own look changes. Without the
+// API (an older host, a unit test's stub) the messages carry no tokens and
+// the pages keep their styles' own fallbacks.
+let tokenVars = null;
+async function hostTokens() {
+  if (tokenVars) return tokenVars;
+  try {
+    tokenVars = core.hostTokens(await textus.appearance.colors());
+  } catch {
+    return null;
+  }
+  return tokenVars;
+}
+
+/** Stamps a message for a frame with the current tokens, when there are
+ *  any. */
+function withTokens(message) {
+  if (tokenVars) message.tokens = tokenVars;
+  return message;
+}
+
+/** Lays the new tokens on every open frame. */
+function broadcastTokens() {
+  if (!tokenVars) return;
+  for (const page of pages)
+    Promise.resolve(page.postMessage({ type: "tokens", vars: tokenVars })).catch(
+      () => {},
+    );
+  for (const page of detailPages.values())
+    Promise.resolve(
+      page.view.postMessage({ type: "tokens", vars: tokenVars }),
+    ).catch(() => {});
+}
+
+async function refreshTokens() {
+  tokenVars = null;
+  await hostTokens();
+  broadcastTokens();
+}
+
 // The host shell's Today reads the plugin's pending count from a status
 // item (ui.statusItem): one line, opening the confirm center.
 let pendingStatus = null;
@@ -987,8 +1031,11 @@ function updatePendingStatus(count) {
 async function pushState() {
   const state = await confirmState();
   updatePendingStatus(state.pending.length);
+  await hostTokens();
   for (const page of pages)
-    Promise.resolve(page.postMessage({ type: "state", state })).catch(() => {});
+    Promise.resolve(
+      page.postMessage(withTokens({ type: "state", state })),
+    ).catch(() => {});
 }
 
 /** The Today line alone, without reading every card: cheap enough for the
@@ -1661,7 +1708,9 @@ exports.activate = function (ctx) {
       // library is what it shows.
       if (!page.path) page.path = defaultDetailPath((await loadRecords()) ?? []);
       const state = await cardDetail(page.path);
-      Promise.resolve(page.view.postMessage({ type: "detail", state })).catch(
+      Promise.resolve(
+        page.view.postMessage(withTokens({ type: "detail", state })),
+      ).catch(
         () => {},
       );
     }
@@ -1689,6 +1738,11 @@ exports.activate = function (ctx) {
       refresh();
     }),
   );
+  // The host's look moved (a theme, or another plugin's palette): the
+  // frames lay the new answer.
+  if (textus.appearance?.onDidChange) {
+    ctx.subscriptions.push(textus.appearance.onDidChange(() => void refreshTokens()));
+  }
   ctx.subscriptions.push(
     textus.commands.register("skein.collect.capture", async () => {
       const values = await textus.ui.form({
@@ -1758,36 +1812,46 @@ exports.activate = function (ctx) {
   ctx.subscriptions.push(
     textus.views.registerWebview("skein.collect.confirm", {
       async resolve(view) {
+        // The frame's look first: the first reply carries it.
+        await hostTokens();
         view.onDidReceiveMessage(async (message) => {
           try {
             switch (message?.type) {
               case "ready":
               case "refresh":
-                await view.postMessage({
-                  type: "state",
-                  state: await confirmState(),
-                });
+                await view.postMessage(
+                  withTokens({
+                    type: "state",
+                    state: await confirmState(),
+                  }),
+                );
                 break;
               case "confirm":
                 await confirmRequest(String(message.id));
-                await view.postMessage({
-                  type: "state",
-                  state: await confirmState(),
-                });
+                await view.postMessage(
+                  withTokens({
+                    type: "state",
+                    state: await confirmState(),
+                  }),
+                );
                 break;
               case "reject":
                 await rejectRequest(String(message.id));
-                await view.postMessage({
-                  type: "state",
-                  state: await confirmState(),
-                });
+                await view.postMessage(
+                  withTokens({
+                    type: "state",
+                    state: await confirmState(),
+                  }),
+                );
                 break;
               case "snooze":
                 await snoozeRequest(String(message.id));
-                await view.postMessage({
-                  type: "state",
-                  state: await confirmState(),
-                });
+                await view.postMessage(
+                  withTokens({
+                    type: "state",
+                    state: await confirmState(),
+                  }),
+                );
                 break;
               case "open":
                 if (typeof message.path === "string")
@@ -1814,6 +1878,8 @@ exports.activate = function (ctx) {
   ctx.subscriptions.push(
     textus.views.registerWebview(DETAIL_VIEW, {
       async resolve(view, context) {
+        // The frame's look first: the first reply carries it.
+        await hostTokens();
         const state = context?.state;
         const page = {
           view,
@@ -1829,7 +1895,9 @@ exports.activate = function (ctx) {
         detailWanted = null;
         detailPages.set(view, page);
         const send = async () => {
-          await view.postMessage({ type: "detail", state: await cardDetail(page.path) });
+          await view.postMessage(
+            withTokens({ type: "detail", state: await cardDetail(page.path) }),
+          );
         };
         view.onDidReceiveMessage(async (message) => {
           try {

@@ -406,3 +406,53 @@ test("proposed text: a transition and a patch, both without writing", () => {
   assert.match(patched, /\ntitle: "新标题"\n/);
   assert.match(patched, /\nstatus: draft\n/, "a patch does not change the status");
 });
+
+test("tokens: the host's open colours become the frame's variables", () => {
+  const vars = core.tokenVars({
+    "--ui-bg": "rgb(251, 248, 242)",
+    "--ui-text": "rgb(31, 27, 22)",
+    "--ui-accent": "rgb(37, 99, 235)",
+    "--tone-red": "rgb(180, 35, 24)",
+  });
+  // The open three straight; the in-betweens mixed from ink over paper.
+  assert.equal(vars["--ui-bg"], "rgb(251, 248, 242)");
+  assert.equal(vars["--ui-text"], "rgb(31, 27, 22)");
+  assert.equal(vars["--ui-accent"], "rgb(37, 99, 235)");
+  assert.equal(vars["--ui-danger"], "rgb(180, 35, 24)");
+  assert.equal(vars["--ui-muted"], core.mixColor("rgb(31, 27, 22)", "rgb(251, 248, 242)", 0.62));
+  assert.match(vars["--ui-border"], /^rgb\(\d+, \d+, \d+\)$/);
+  // A host that answers nothing usable: the fallbacks still make a frame.
+  const empty = core.tokenVars({});
+  assert.equal(empty["--ui-bg"], "#ffffff");
+  assert.match(empty["--ui-muted"], /^rgb\(/);
+});
+
+test("tokens: the static tiers are the contract's desktop values", () => {
+  const vars = core.hostTokens({});
+  assert.equal(vars["--text-body"], "15px");
+  assert.equal(vars["--space-2"], "8px");
+  assert.equal(vars["--shape-s"], "8px");
+  assert.equal(vars["--bar-height"], "40px");
+  assert.equal(vars["--control-height"], "34px");
+  assert.match(vars["--font-sans"], /system-ui/);
+  // Colours and tiers together, one object for the frame's root.
+  assert.match(vars["--ui-text"], /^#/);
+});
+
+test("tokens: a page takes the document's paper, falling back to the frame", () => {
+  const vars = core.tokenVars({
+    "--ui-bg": "rgb(240, 241, 243)",
+    "--ui-text": "rgb(28, 33, 40)",
+    "--doc-bg": "rgb(251, 248, 242)",
+    "--doc-text": "rgb(31, 27, 22)",
+  });
+  assert.equal(vars["--doc-bg"], "rgb(251, 248, 242)");
+  assert.equal(vars["--doc-text"], "rgb(31, 27, 22)");
+  // A host that answers no document colours: the frame's stand in.
+  const fallback = core.tokenVars({
+    "--ui-bg": "rgb(240, 241, 243)",
+    "--ui-text": "rgb(28, 33, 40)",
+  });
+  assert.equal(fallback["--doc-bg"], "rgb(240, 241, 243)");
+  assert.equal(fallback["--doc-text"], "rgb(28, 33, 40)");
+});

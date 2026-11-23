@@ -18,6 +18,18 @@ since 0.5.1: a capture is a card of the loop from the moment it is saved.
   younger than the 7-day rule, **Unverified** once it isn't used after
   that, **Recheck** for a confirmed judgment no task has cited in 90 days.
 
+## The host's look (0.6.0)
+
+The confirm center and the card detail are webview pages, so the host's CSS
+variables do not reach them by themselves. The plugin asks the host for its
+open colours (`appearance.colors()`, no permission, API 1.6+), derives the
+in-between inks (muted, border, subtle, hover, surface), maps the document
+colours (`--doc-*`, so a page opened as a tab paints the document's paper,
+as the official plugin pages do) and lays them plus the contract's static
+tiers (type, spacing, radii, bars) as variables on each page;
+`appearance.onDidChange` lays them again when the theme or a palette
+changes. The pages only set properties - they never pick a colour.
+
 ## The confirm flow (D1b)
 
 Confirming a task into `blocked` writes the request's reason to the
