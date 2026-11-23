@@ -44,8 +44,10 @@ const rand4 = () =>
     .toString(16)
     .padStart(4, "0");
 
-/** The note's path: id.md under the folder's inbox/. */
-const notePath = (id) => `inbox/${id}.md`;
+/** The note's path: id.md in the library's inbox - the same folder a
+ *  create_draft task lands in (ruling 60), so a capture is a card of the
+ *  loop from the moment it is saved. */
+const notePath = (id) => `asset-library/inbox/${id}.md`;
 
 /** The file: the shared front matter (§4.2) without `type`, then the
  *  text as the body. The title quotes through JSON.stringify - a valid
@@ -1342,6 +1344,14 @@ async function confirmRequest(id) {
         evidenceIds: req.evidenceIds,
         now: Date.now(),
       });
+    }
+    // The block's why lives on the card (ruling 61): written entering
+    // blocked, cleared leaving it - a stale reason would lie in the
+    // review. The reject path keeps its own reason handling.
+    if (req.target === "blocked") {
+      extra = { ...extra, blocked_reason: text(req.reason) };
+    } else if (record.fm.status === "blocked") {
+      extra = { ...extra, blocked_reason: "" };
     }
     const gate = core.validateTransition(record, req.target, {
       evidenceIds: req.evidenceIds,

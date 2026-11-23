@@ -1,12 +1,14 @@
 # Skein Collect
 
 The collect entry of the Skein asset loop: one shortcut, one field, and
-the thought lands in the open folder's `inbox/` as a raw note.
+the thought lands in the library's `asset-library/inbox/` as a raw note
+since 0.5.1: a capture is a card of the loop from the moment it is saved.
 
 - **Collect a Note**: **Plugins › Collect a Note** (bind a shortcut to
   the command in Settings › Shortcuts). A one-field form opens; what you
-  write becomes `inbox/N-YYYYMMDD-xxxx.md` with the shared front matter
-  (no `type` yet - an inbox note is untyped; promotion types it later).
+  write becomes `asset-library/inbox/N-YYYYMMDD-xxxx.md` with the shared
+  front matter (no `type` yet - an inbox note is untyped; promotion types
+  it later). Pre-0.5.1 captures under `<folder>/inbox/` are not migrated.
 - Notes need an open folder: without one the plugin tells you instead.
 - **Assets**: a sidebar tab lists the open folder's `asset-library/` cards,
   grouped as assets, tasks, judgments and collected notes; each row shows
@@ -17,6 +19,9 @@ the thought lands in the open folder's `inbox/` as a raw note.
   that, **Recheck** for a confirmed judgment no task has cited in 90 days.
 
 ## The confirm flow (D1b)
+
+Confirming a task into `blocked` writes the request's reason to the
+card's `blocked_reason` field; leaving `blocked` clears it since 0.5.1.
 
 Changes never happen by clicking them through: a change is *asked for*,
 then waits in the confirm center.

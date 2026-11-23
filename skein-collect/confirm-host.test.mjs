@@ -1,13 +1,17 @@
 // Unit tests for D1b's host half (host.js) against the toolchain's stand-in
 // Textus: requests, the confirm center's state, confirming (with the
 // revision check and history), rejecting, snoozing, the done gate and
-// record_use. Files are a Map; front matter is given already parsed.
+// record_use. Files are a Map; front matter seeds are parsed, and a read
+// after a write re-parses the scalar fields the write changed.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { loadPlugin } from "../../textus-plugins/packages/textus-plugin/test.mjs";
 
 const DIR = fileURLToPath(new URL(".", import.meta.url));
+const require = createRequire(import.meta.url);
+const core = require("./confirm-core.js").confirmCore;
 
 const ASSET_TEXT = [
   "---",
@@ -208,7 +212,36 @@ function fixture() {
       return next;
     },
     frontmatter: {
-      get: async (path) => structuredClone(parsed.get(path) ?? {}),
+      get: async (path) => {
+        const base = structuredClone(parsed.get(path) ?? {});
+        const text = texts.get(path);
+        if (typeof text !== "string") return base;
+        // A transition writes through `process`; a later read must see the
+        // new status and revision, not the seed. The scalars a transition
+        // or a use may change are re-read from the file; nested shapes
+        // (boundary, trigger) keep their seeded values, which no write
+        // here touches.
+        for (const key of [
+          "status",
+          "revision",
+          "title",
+          "blocked_reason",
+          "actual_outcome",
+          "variance",
+          "updated_at",
+          "use_count",
+          "verified_count",
+          "last_used_at",
+        ]) {
+          const value = core.readField(text, key);
+          if (value !== "") {
+            base[key] = key === "revision" || key === "use_count" || key === "verified_count"
+              ? Number(value)
+              : value;
+          }
+        }
+        return base;
+      },
     },
     onDidCreate: () => ({ dispose() {} }),
     onDidChange: () => ({ dispose() {} }),
@@ -444,6 +477,31 @@ test("done gate: the blocked fallback changes the target instead", async () => {
   const text = h.files.entries.get("asset-library/tasks/T-1.md");
   assert.match(text, /\nstatus: blocked\n/);
   assert.doesNotMatch(text, /\nactual_outcome: "[^"]+"/);
+});
+
+test("blocked: the reason lands on the card, and leaving blocked clears it", async () => {
+  // Ruling 61: the block's why is on the card, not only in the request -
+  // a stale reason must not survive a way out.
+  const h = harness({
+    picks: ["blocked", "active"],
+    forms: [{ reason: "客户确认人两周没回" }, { reason: "" }],
+    confirmed: [true],
+  });
+  await activate(h);
+  await h.plugin.run("skein.collect.requestTransition", "asset-library/tasks/T-1.md");
+  // The state machine's first valid target for a done task is blocked.
+  const [req] = await h.plugin.exports.readPending();
+  assert.equal(req.target, "blocked");
+  await h.plugin.exports.confirmRequest(req.id);
+  const blocked = h.files.entries.get("asset-library/tasks/T-1.md");
+  assert.match(blocked, /\nstatus: blocked\n/);
+  assert.match(blocked, /\nblocked_reason: "客户确认人两周没回"\n/);
+
+  await h.plugin.run("skein.collect.requestTransition", "asset-library/tasks/T-1.md");
+  const [out] = await h.plugin.exports.readPending();
+  await h.plugin.exports.confirmRequest(out.id);
+  const text = h.files.entries.get("asset-library/tasks/T-1.md");
+  assert.doesNotMatch(text, /\nblocked_reason: "[^"]+"/);
 });
 
 test("judgment gate: a task with an actual outcome is needed, and evidence", async () => {

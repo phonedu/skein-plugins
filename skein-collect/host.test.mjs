@@ -33,7 +33,7 @@ test("noteText: shared front matter minus type, raw text as the body", () => {
   assert.match(text, /\n他说："先收集，再整理"\n$/);
 });
 
-test("capture: trims the field and lands the note in inbox/", async () => {
+test("capture: trims the field and lands the note in the library's inbox", async () => {
   const created = [];
   const notices = [];
   const opened = [];
@@ -54,7 +54,9 @@ test("capture: trims the field and lands the note in inbox/", async () => {
   await plugin.run("skein.collect.capture");
   assert.equal(created.length, 1);
   const [path, text] = created[0];
-  assert.match(path, /^inbox\/N-\d{8}-[0-9a-f]{4}\.md$/);
+  // Ruling 60: a capture is a card of the loop - the same folder a
+  // create_draft task lands in, not a folder of its own.
+  assert.match(path, /^asset-library\/inbox\/N-\d{8}-[0-9a-f]{4}\.md$/);
   assert.match(text, /title: "买一台除湿机"/);
   assert.match(text, /\n买一台除湿机\n$/);
   assert.equal(notices.length, 1);
