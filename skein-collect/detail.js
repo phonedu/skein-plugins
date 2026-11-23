@@ -134,7 +134,7 @@ function statusTone(status) {
 function when(value) {
   const at = Date.parse(value);
   if (!Number.isFinite(at)) return String(value ?? "");
-  return new Date(at).toLocaleString(undefined, {
+  return new Date(at).toLocaleString(api.language || undefined, {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -146,7 +146,7 @@ function when(value) {
 function day(value) {
   const at = Date.parse(value);
   if (!Number.isFinite(at)) return String(value ?? "").slice(0, 10);
-  return new Date(at).toLocaleDateString(undefined, {
+  return new Date(at).toLocaleDateString(api.language || undefined, {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -203,8 +203,15 @@ function inlineNodes(value) {
 
 const LIST_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
 
+/** The longest line drawn as one; a body is capped by host.js already, and
+ *  one huge line must not stall the page. */
+const MAX_LINE = 8000;
+
 function markdown(value) {
-  const lines = String(value ?? "").replace(/\r\n/g, "\n").split("\n");
+  const lines = String(value ?? "")
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => (line.length > MAX_LINE ? `${line.slice(0, MAX_LINE)}…` : line));
   const frag = document.createDocumentFragment();
   let i = 0;
   let paragraph = null;
@@ -532,6 +539,8 @@ function renderUsage(card) {
       );
     }
   }
+  if (usage.skipped)
+    rows.append(emptyLine(t("usageSkipped", usage.skipped)));
 }
 
 function renderVersions() {
@@ -659,6 +668,7 @@ function renderCard(card) {
   body.replaceChildren();
   if (String(card.body ?? "").trim()) body.append(markdown(card.body));
   else body.append(emptyLine(t("bodyEmpty")));
+  if (card.bodyTruncated) body.append(emptyLine(t("bodyTruncated")));
 
   renderLinks(card);
   renderUsage(card);

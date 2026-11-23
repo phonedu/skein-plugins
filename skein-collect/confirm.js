@@ -304,7 +304,7 @@ function renderDetail() {
       expires.className = "meta-line";
       expires.textContent = t(
         "panelExpires",
-        when.toLocaleString(undefined, {
+        when.toLocaleString(api.language || undefined, {
           month: "short",
           day: "numeric",
           hour: "2-digit",

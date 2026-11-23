@@ -490,6 +490,9 @@ function referencedByTasks(records) {
 const DETAIL_VIEW = "skein.collect.detail";
 const HISTORY_LIMIT = 50;
 const USAGE_LIMIT = 100;
+/** A card body larger than this is shown from its start only; a page is
+ *  not a place to draw a whole book. */
+const MAX_CARD_BODY = 200_000;
 
 /** The name `saveHistory`/`appendUsage` give a card's own files. */
 const safeName = (key) =>
@@ -518,13 +521,18 @@ const detailPages = new Map();
 let detailWanted = null;
 let pushDetail = async () => {};
 
-/** Whether `path` is one of the card's `_history/` snapshots. The page
- *  sends the path back, so it is checked before a read. */
+/** Whether `path` is one of the card's own `_history/` snapshots: a
+ *  vault-relative path directly under that card's folder, never an
+ *  absolute path, a `..` climb, another card's folder or a subfolder. The
+ *  page sends the path back, so it is checked before a read or an open. */
 function inHistory(key, path) {
   const at = norm(path);
-  if (!at || at.includes("..")) return false;
+  if (!at || at.includes("..") || at.startsWith("/") || /^[A-Za-z]:\//.test(at))
+    return false;
   const dir = historyDir(key);
-  return at.startsWith(dir) || at.includes(`/${dir}`);
+  if (!at.startsWith(dir)) return false;
+  const rest = at.slice(dir.length);
+  return rest.length > 0 && !rest.includes("/");
 }
 
 /** One card's use log: `{ total, counts, rows }`, newest first. A line
@@ -542,13 +550,22 @@ async function loadUsage(key) {
     if (!line.trim()) continue;
     try {
       const entry = JSON.parse(line);
-      if (!entry || typeof entry !== "object") throw new Error("not a use");
-      const result = text(entry.result);
+      // A line is one use, written by appendUsage: an object with a time.
+      // Arrays, null and objects without `at` are not uses.
+      if (
+        !entry ||
+        typeof entry !== "object" ||
+        Array.isArray(entry) ||
+        typeof entry.at !== "string" ||
+        !text(entry.at)
+      )
+        throw new Error("not a use");
+      const result = typeof entry.result === "string" ? entry.result : "";
       entries.push({
         at: text(entry.at),
-        context: text(entry.context),
+        context: typeof entry.context === "string" ? entry.context : "",
         result: ["better", "same", "worse"].includes(result) ? result : "",
-        taskId: text(entry.taskId),
+        taskId: typeof entry.taskId === "string" ? entry.taskId : "",
       });
     } catch {
       skipped += 1;
@@ -574,20 +591,20 @@ async function loadHistory(key) {
     .find(`${dir}*.md`)
     .catch(() => []);
   const own = files
-    .filter((file) => {
-      const at = norm(file.path);
-      return at.endsWith(".md") && inHistory(key, at);
-    })
-    .sort((a, b) => norm(b.path).localeCompare(norm(a.path)))
+    .map((file) => file.rel || file.path)
+    .filter((at) => norm(at).endsWith(".md") && inHistory(key, at))
+    .sort((a, b) => norm(b).localeCompare(norm(a)))
     .slice(0, HISTORY_LIMIT);
   const rows = [];
-  for (const file of own) {
+  for (const at of own) {
     const fm = await textus.files.frontmatter
-      .get(file.path)
+      .get(at)
       .catch(() => ({}));
     rows.push({
-      path: file.path,
-      rel: file.rel || file.path,
+      // Vault-relative: the page sends it back for a diff or an open,
+      // and the host resolves it inside the vault.
+      path: at,
+      rel: at,
       at: text(fm.updated_at) || text(fm.created_at),
       revision: Number(fm.revision ?? 0),
       title: text(fm.title),
@@ -638,6 +655,7 @@ async function cardDetail(cardPath) {
   if (textValue == null) return empty;
 
   const now = Date.now();
+  const body = bodyOf(textValue);
   const fm = record.fm || {};
   const ref = (source) => ({
     id: source.key,
@@ -701,7 +719,8 @@ async function cardDetail(cardPath) {
       updatedAt: text(fm.updated_at),
       createdBy: text(fm.created_by),
       revision: Number(fm.revision ?? 0),
-      body: bodyOf(textValue),
+      body: body.slice(0, MAX_CARD_BODY),
+      bodyTruncated: body.length > MAX_CARD_BODY,
       tags: listText(fm.tags),
       boundary: {
         appliesWhen: listText(boundary.applies_when),
@@ -787,14 +806,19 @@ async function openDetail(cardPath) {
     return;
   }
   const state = await cardDetail(record.path);
-  detailWanted = record.path;
   if (!detailPages.size) {
+    // No page is connected: the next frame to resolve shows this card, even
+    // if its tab kept an older saved state.
+    detailWanted = record.path;
     await textus.layout.openView(DETAIL_VIEW, {
       title: t("detailTitle"),
       state: { path: record.path },
     });
     return;
   }
+  // The open pages are told and save the card themselves; no wanted card is
+  // left for a later remount of a page that has since moved on.
+  detailWanted = null;
   for (const page of detailPages.values()) {
     page.path = record.path;
     Promise.resolve(
@@ -817,13 +841,22 @@ async function openDetailFile(cardPath, filePath) {
       candidate.id === cardPath,
   );
   if (!record) throw fail("NOT_FOUND", "no such card");
-  if (
-    filePath !== record.path &&
-    filePath !== record.rel &&
-    !inHistory(record.key, filePath)
-  )
+  if (filePath === record.path || filePath === record.rel) {
+    // A card is opened by an absolute path (the finder's own), never a
+    // relative one: the window's open checks the folder's paths.
+    await textus.layout.open(record.path);
+    return;
+  }
+  if (!inHistory(record.key, filePath))
     throw fail("PERMISSION_DENIED", "not this card's file");
-  await textus.layout.open(filePath);
+  // The page keeps a version vault-relative; the window opens the finder's
+  // absolute path for that same file.
+  const files = await textus.files
+    .find(`${historyDir(record.key)}*.md`)
+    .catch(() => []);
+  const version = files.find((file) => (file.rel || file.path) === filePath);
+  if (!version) throw fail("NOT_FOUND", "that version is gone");
+  await textus.layout.open(version.path);
 }
 
 
@@ -1614,6 +1647,9 @@ exports.activate = function (ctx) {
   });
   pushDetail = async () => {
     for (const page of detailPages.values()) {
+      // A page whose folder changed has no card yet: the first of the new
+      // library is what it shows.
+      if (!page.path) page.path = defaultDetailPath((await loadRecords()) ?? []);
       const state = await cardDetail(page.path);
       Promise.resolve(page.view.postMessage({ type: "detail", state })).catch(
         () => {},
@@ -1636,7 +1672,12 @@ exports.activate = function (ctx) {
     textus.files.onDidChange(refresh),
     textus.files.onDidRename(refresh),
     textus.files.onDidDelete(refresh),
-    textus.files.onDidChangeRoot(refresh),
+    textus.files.onDidChangeRoot(() => {
+      // Another folder: no page keeps the old folder's card.
+      detailWanted = null;
+      for (const page of detailPages.values()) page.path = null;
+      refresh();
+    }),
   );
   ctx.subscriptions.push(
     textus.commands.register("skein.collect.capture", async () => {
@@ -1766,12 +1807,16 @@ exports.activate = function (ctx) {
         const state = context?.state;
         const page = {
           view,
+          // A card asked for while no page was connected wins over the
+          // state the tab kept; once taken, the tab's own state is what a
+          // later remount shows.
           path:
             detailWanted ??
             (typeof state?.path === "string" && state.path
               ? state.path
               : null),
         };
+        detailWanted = null;
         detailPages.set(view, page);
         const send = async () => {
           await view.postMessage({ type: "detail", state: await cardDetail(page.path) });
@@ -1785,17 +1830,15 @@ exports.activate = function (ctx) {
                 await send();
                 break;
               case "show":
-                if (typeof message.path === "string" && message.path) {
+                if (typeof message.path === "string" && message.path)
                   page.path = message.path;
-                  detailWanted = message.path;
-                }
                 await send();
                 break;
               case "pin":
-                if (typeof message.path === "string" && message.path) {
+                // The page keeps its card in its own saved state; this only
+                // says which card this frame now shows.
+                if (typeof message.path === "string" && message.path)
                   page.path = message.path;
-                  detailWanted = message.path;
-                }
                 break;
               case "openDetail":
                 if (typeof message.path === "string") await openDetail(message.path);
@@ -1837,7 +1880,12 @@ exports.activate = function (ctx) {
               .catch(() => {});
           }
         });
-        view.onDidDispose(() => detailPages.delete(view));
+        view.onDidDispose(() => {
+          detailPages.delete(view);
+          // The last detail page closed: a page opened again starts from
+          // its own state, not from the card this one was showing.
+          if (!detailPages.size) detailWanted = null;
+        });
         view.html = await ctx.plugin.readText("detail.html");
       },
     }),

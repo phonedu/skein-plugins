@@ -264,6 +264,35 @@ async function activate(h) {
   return ctx;
 }
 
+/** A detail page as the host drives it: its messages, its listener and its
+ *  dispose, without a frame. */
+function fakeDetailView() {
+  let onMessage = null;
+  let onDispose = null;
+  const messages = [];
+  const view = {
+    id: `wv-${Math.random().toString(36).slice(2)}`,
+    html: "",
+    postMessage: async (message) => void messages.push(message),
+    onDidReceiveMessage: (listener) => {
+      onMessage = listener;
+      return { dispose() {} };
+    },
+    onDidDispose: (listener) => {
+      onDispose = listener;
+      return { dispose() {} };
+    },
+    asWebviewUri: (path) => path,
+    setTitle: async () => {},
+  };
+  return {
+    view,
+    messages,
+    send: (message) => onMessage?.(message),
+    dispose: () => onDispose?.(),
+  };
+}
+
 test("request: an active asset approval lands in the queue with its evidence", async () => {
   const h = harness({
     picks: ["active", ["T-1"]],
@@ -648,24 +677,36 @@ test("detail: uses are read from _usage, newest first, and counted apart from ve
       }),
       "",
       "not json",
+      "[]",
+      "{}",
+      JSON.stringify({ result: "better" }),
       JSON.stringify({ at: "2026-11-22T10:00:00.000Z", result: "sideways" }),
+      JSON.stringify({
+        at: "2026-11-19T10:00:00.000Z",
+        context: {},
+        taskId: { id: "T" },
+        result: "better",
+      }),
     ].join("\n") + "\n",
   );
   await activate(h);
   const detail = await h.plugin.exports.cardDetail(
     "asset-library/assets/A-2.md",
   );
-  assert.equal(detail.usage.total, 3);
-  assert.equal(detail.usage.skipped, 1);
+  assert.equal(detail.usage.total, 4);
+  assert.equal(detail.usage.skipped, 4);
   assert.deepEqual(detail.usage.counts, {
-    better: 1,
+    better: 2,
     same: 1,
     worse: 0,
     none: 1,
   });
-  assert.equal(detail.usage.rows[0].at, "2026-11-22T10:00:00.000Z");
-  assert.equal(detail.usage.rows[1].context, "复盘时复用");
-  assert.equal(detail.usage.rows[1].taskId, "T-1");
+  assert.equal(detail.usage.rows[0].at, "2026-11-19T10:00:00.000Z");
+  assert.equal(detail.usage.rows[0].context, "");
+  assert.equal(detail.usage.rows[0].taskId, "");
+  assert.equal(detail.usage.rows[1].at, "2026-11-22T10:00:00.000Z");
+  assert.equal(detail.usage.rows[2].context, "复盘时复用");
+  assert.equal(detail.usage.rows[2].taskId, "T-1");
   assert.equal(detail.card.useCount, 0);
   assert.equal(detail.card.verifiedCount, 0);
   assert.equal(detail.card.lastUsedAt, "");
@@ -798,4 +839,145 @@ test("detail: a list row opens the detail view on that card", async () => {
     h.openedViews.at(-1).options.state.path,
     "asset-library/assets/A-1.md",
   );
+});
+
+test("detail: a version path is the card's own snapshot, relative and one level deep", async () => {
+  const h = harness();
+  const good = "asset-library/_history/A-1/old.md";
+  h.files.entries.set(good, "---\nid: A-1\nrevision: 0\n---\n");
+  await activate(h);
+  await h.plugin.exports.openDetailFile("asset-library/assets/A-1.md", good);
+  assert.ok(h.opened.includes(good));
+  assert.ok(
+    (await h.plugin.exports.versionDiff("asset-library/assets/A-1.md", good))
+      .ops.length > 0,
+  );
+
+  const bad = [
+    // Another card's folder, a prefix of this one, and a subfolder.
+    "asset-library/_history/A-10/other.md",
+    "asset-library/_history/A-1-old/other.md",
+    "asset-library/_history/A-1/nested/secret.md",
+    // A climb, and an absolute path that happens to end in the right text.
+    "asset-library/_history/A-1/../A-10/other.md",
+    "..\\..\\vault\\asset-library\\_history\\A-1\\old.md",
+    "C:\\lib\\asset-library\\_history\\A-1\\old.md",
+    "/vault/asset-library/_history/A-1/old.md",
+  ];
+  for (const path of bad) {
+    await assert.rejects(
+      () =>
+        h.plugin.exports.versionDiff("asset-library/assets/A-1.md", path),
+      (error) => error.code === "PERMISSION_DENIED",
+    );
+    await assert.rejects(
+      () =>
+        h.plugin.exports.openDetailFile("asset-library/assets/A-1.md", path),
+      (error) => error.code === "PERMISSION_DENIED",
+    );
+  }
+});
+
+test("detail: history rows keep the vault-relative path find gave", async () => {
+  const h = harness();
+  const version = "asset-library/_history/A-2/2026-11-20T10-00-00-000Z.md";
+  h.files.entries.set(
+    version,
+    OLD_ASSET_TEXT.replace('title: "旧资产"', 'title: "旧资产（初版）"'),
+  );
+  h.files.parsed.set(version, { ...OLD_ASSET_FM, title: "旧资产（初版）" });
+  const findAll = h.files.find;
+  h.files.find = async () => {
+    const all = await findAll();
+    return all.map((file) =>
+      file.path === version ? { path: `C:/lib/${version}`, rel: version } : file,
+    );
+  };
+  await activate(h);
+  const detail = await h.plugin.exports.cardDetail(
+    "asset-library/assets/A-2.md",
+  );
+  assert.equal(detail.history.length, 1);
+  assert.equal(detail.history[0].path, version);
+  const diff = await h.plugin.exports.versionDiff(
+    "asset-library/assets/A-2.md",
+    version,
+  );
+  assert.ok(
+    diff.ops.some((op) => op.op === "del" && op.text === 'title: "旧资产（初版）"'),
+  );
+});
+
+test("detail: a newly opened page uses its own card, not the last pin", async () => {
+  const h = harness();
+  await activate(h);
+  const provider = h.plugin.registered.registerWebview.get(
+    "skein.collect.detail",
+  );
+  const first = fakeDetailView();
+  await provider.resolve(first.view, {
+    state: { path: "asset-library/assets/A-1.md" },
+  });
+  first.send({ type: "ready" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(first.messages.at(-1).state.card.id, "A-1");
+  // The page says which card it shows; closing it must not keep that card
+  // for the next tab, which was opened on another one.
+  first.send({ type: "pin", path: "asset-library/assets/A-1.md" });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  first.dispose();
+
+  const second = fakeDetailView();
+  await provider.resolve(second.view, {
+    state: { path: "asset-library/assets/A-2.md" },
+  });
+  second.send({ type: "ready" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(second.messages.at(-1).state.card.id, "A-2");
+});
+
+test("detail: one tab's source navigation leaves another tab alone", async () => {
+  const h = harness();
+  await activate(h);
+  const provider = h.plugin.registered.registerWebview.get(
+    "skein.collect.detail",
+  );
+  const first = fakeDetailView();
+  await provider.resolve(first.view, {
+    state: { path: "asset-library/assets/A-1.md" },
+  });
+  first.send({ type: "ready" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const second = fakeDetailView();
+  await provider.resolve(second.view, {
+    state: { path: "asset-library/assets/A-2.md" },
+  });
+  second.send({ type: "ready" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(second.messages.at(-1).state.card.id, "A-2");
+
+  first.send({ type: "show", path: "asset-library/judgments/J-1.md" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(first.messages.at(-1).state.card.id, "J-1");
+  second.send({ type: "refresh" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(second.messages.at(-1).state.card.id, "A-2");
+});
+
+test("detail: a card asked for with no page wins over the tab's old state", async () => {
+  const h = harness();
+  await activate(h);
+  const provider = h.plugin.registered.registerWebview.get(
+    "skein.collect.detail",
+  );
+  // The tab is closed, so the list's click opens the view; the host may
+  // hand the remade frame the tab's old saved state instead.
+  await h.plugin.exports.openDetail("asset-library/assets/A-1.md");
+  const view = fakeDetailView();
+  await provider.resolve(view.view, {
+    state: { path: "asset-library/assets/A-2.md" },
+  });
+  view.send({ type: "ready" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(view.messages.at(-1).state.card.id, "A-1");
 });
