@@ -1,7 +1,7 @@
 {
   "id": "skein.collect",
   "name": "%name%",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "publisher": "skein",
   "description": "%description%",
   "license": "MIT",
@@ -10,7 +10,8 @@
   },
   "platforms": [
     "desktop",
-    "ios"
+    "ios",
+    "android"
   ],
   "main": [
     "confirm-core.js",
