@@ -164,7 +164,7 @@
 .meter {
   flex: 0 0 96px;
   height: 6px;
-  border-radius: var(--shape-pill);
+  border-radius: var(--shape-pill, 999px);
   background: var(--ui-subtle);
   overflow: hidden;
 }

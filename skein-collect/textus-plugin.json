@@ -665,7 +665,8 @@
       "backfillBadDate": "A date between the card's creation and today.",
       "backfillBadContext": "Where it was used is too long.",
       "backfillBadResult": "Result is better, same or worse.",
-      "errActiveOnly": "Only an active asset records uses."
+      "errActiveOnly": "Only an active asset records uses.",
+      "reviewRefresh": "Refresh"
     },
     "zh": {
       "name": "Skein 收集",
@@ -861,7 +862,8 @@
       "backfillBadDate": "日期需在卡片创建日与今天之间。",
       "backfillBadContext": "使用场景太长。",
       "backfillBadResult": "结果只能是 better、same 或 worse。",
-      "errActiveOnly": "只有 active 资产可以记录使用。"
+      "errActiveOnly": "只有 active 资产可以记录使用。",
+      "reviewRefresh": "刷新"
     }
   }
 }

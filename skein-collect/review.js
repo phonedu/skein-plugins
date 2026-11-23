@@ -21,8 +21,46 @@ const banner = el("banner");
 
 let state = null;
 let busy = false;
-/** What this page did, written into the record: "A-1: backfill", ... */
-const decided = [];
+/** The month whose answers were put in the boxes: a report arriving for
+ *  the same month must not overwrite what is being typed. */
+let loadedMonth = null;
+
+/** What this page kept if the host let it go with the frame: the month and
+ *  the answers typed so far. A completed record's own answers win. */
+const saved = (() => {
+  try {
+    return api.getState() || {};
+  } catch {
+    return {};
+  }
+})();
+const draft =
+  saved.answers && typeof saved.answers === "object" ? saved.answers : {};
+if (typeof saved.month === "string") {
+  loadedMonth = saved.month;
+  // The draft typed before the frame was let go comes back first.
+  el("answer-judgment").value = draft.judgment || "";
+  el("answer-unused").value = draft.unused || "";
+  el("answer-fields").value = draft.fields || "";
+}
+
+function saveDraft() {
+  try {
+    api.setState({
+      month: loadedMonth,
+      answers: {
+        judgment: el("answer-judgment").value,
+        unused: el("answer-unused").value,
+        fields: el("answer-fields").value,
+      },
+    });
+  } catch {
+    // A page going out of sight may not keep state; nothing breaks.
+  }
+}
+
+for (const field of ["answer-judgment", "answer-unused", "answer-fields"])
+  el(field).addEventListener("input", saveDraft);
 
 const node = (tag, className, textValue) => {
   const element = document.createElement(tag);
@@ -135,10 +173,9 @@ function renderUnused(rows) {
     );
     line.append(main);
     line.append(
-      button(t("reviewBackfill"), () => {
-        decided.push(`${row.id}: backfill`);
-        send({ type: "backfill", path: row.path });
-      }),
+      button(t("reviewBackfill"), () =>
+        send({ type: "backfill", path: row.path }),
+      ),
     );
     box.append(line);
   }
@@ -165,10 +202,9 @@ function renderStale(rows) {
     line.append(main);
     if (row.cycles >= 3) {
       line.append(
-        button(t("reviewDeprecate"), () => {
-          decided.push(`${row.id}: deprecate requested`);
-          send({ type: "deprecate", path: row.path });
-        }),
+        button(t("reviewDeprecate"), () =>
+          send({ type: "deprecate", path: row.path }),
+        ),
       );
     }
     box.append(line);
@@ -246,7 +282,28 @@ function render(stateValue) {
   el("q3-label").textContent = t("reviewQ3");
   const complete = el("complete");
   complete.textContent = t("reviewComplete");
-  complete.disabled = busy;
+  complete.disabled = busy || Boolean(stateValue.noFolder);
+  // A completed month opens with its answers; a report for the same month
+  // leaves whatever is being typed alone.
+  if (stateValue.month !== loadedMonth) {
+    loadedMonth = stateValue.month;
+    const kept =
+      stateValue.answers ||
+      (saved.month === stateValue.month ? draft : {});
+    el("answer-judgment").value = kept.judgment || "";
+    el("answer-unused").value = kept.unused || "";
+    el("answer-fields").value = kept.fields || "";
+  } else if (stateValue.answers) {
+    // A completed month opens with its answers; typing (a non-empty box)
+    // is left as it is.
+    if (!el("answer-judgment").value)
+      el("answer-judgment").value = stateValue.answers.judgment || "";
+    if (!el("answer-unused").value)
+      el("answer-unused").value = stateValue.answers.unused || "";
+    if (!el("answer-fields").value)
+      el("answer-fields").value = stateValue.answers.fields || "";
+  }
+  if (stateValue.noFolder) say(t("assetNoFolder"), "warning");
   el("saved").hidden = !stateValue.done;
   el("saved").textContent = stateValue.done
     ? t("reviewSaved", stateValue.month)
@@ -259,7 +316,11 @@ function render(stateValue) {
   renderFields(stateValue.fields);
 }
 
+el("refresh").setAttribute("aria-label", t("reviewRefresh"));
 el("refresh").addEventListener("click", () => send({ type: "refresh" }));
+
+// No report yet: nothing to complete.
+el("complete").disabled = true;
 
 el("complete").addEventListener("click", () => {
   busy = true;
@@ -267,7 +328,6 @@ el("complete").addEventListener("click", () => {
   say("");
   send({
     type: "complete",
-    decided: decided.slice(),
     answers: {
       judgment: el("answer-judgment").value,
       unused: el("answer-unused").value,
@@ -288,7 +348,13 @@ listen((message) => {
     applyTokens(message.tokens);
     say("");
     render(message.state);
-    decided.length = 0;
+  } else if (message?.type === "completed") {
+    busy = false;
+    try {
+      api.setState({});
+    } catch {
+      // No state kept: nothing to clear.
+    }
   } else if (message?.type === "error") {
     busy = false;
     el("complete").disabled = false;

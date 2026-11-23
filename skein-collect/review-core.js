@@ -50,6 +50,15 @@
     let decided = 0;
     for (const card of assets) {
       const uses = usageById[card.id] || usageById[card.key] || [];
+      // A use's result counts whatever the asset's age: the observation
+      // period only holds back the reuse and ledger denominators.
+      const withResult = uses.filter((u) => text(u?.result));
+      for (const entry of withResult) {
+        const result = text(entry.result);
+        if (RESULT_SUCCESS.has(result)) successes += 1;
+        if (RESULT_SUCCESS.has(result) || RESULT_FAILED.has(result))
+          decided += 1;
+      }
       const used = lastUsedAt(card, uses);
       const age = daysBetween(card.fm?.created_at, now);
       if (age == null || age < 30) {
@@ -58,15 +67,8 @@
       }
       const usedWithin30 = used != null && now - used < 30 * DAY;
       if (usedWithin30) reused += 1;
-      const withResult = uses.filter((u) => text(u?.result));
       const anyResult = withResult.some((u) => text(u.result) !== "none");
       if (!usedWithin30 && !anyResult) ledger += 1;
-      for (const entry of withResult) {
-        const result = text(entry.result);
-        if (RESULT_SUCCESS.has(result)) successes += 1;
-        if (RESULT_SUCCESS.has(result) || RESULT_FAILED.has(result))
-          decided += 1;
-      }
     }
     const denominator = assets.length - observed;
     return {
@@ -142,8 +144,12 @@
    *  it is not downgraded. */
   function recheckJudgments(cards, now) {
     const referenced = new Set();
-    for (const card of cards)
+    // §7.5 asks for tasks citing it: a judgment citing another is not a
+    // use, nor an asset that quotes it.
+    for (const card of cards) {
+      if (card.type !== "task") continue;
       for (const id of list(card.fm?.source_ids)) referenced.add(id);
+    }
     return cards
       .filter(
         (c) =>
@@ -263,9 +269,12 @@
       `reuse_rate: ${report.metrics.reuseRate ?? "null"}`,
       `success_rate: ${report.metrics.successRate ?? "null"}`,
       `ledger_rate: ${report.metrics.ledgerRate ?? "null"}`,
+      `judgment_answer: ${JSON.stringify(opts.judgmentAnswer || "")}`,
+      `unused_answer: ${JSON.stringify(opts.unusedAnswer || "")}`,
+      `field_answer: ${JSON.stringify(opts.fieldAnswer || "")}`,
       "unused:",
       ...(report.stale.length
-        ? report.stale.map((row) => `  - "${row.id}"`)
+        ? report.stale.map((row) => `  - ${JSON.stringify(String(row.id))}`)
         : ["  []"]),
       "decided:",
       ...((opts.decided || []).length

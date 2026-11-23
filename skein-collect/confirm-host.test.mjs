@@ -759,12 +759,15 @@ test("detail: uses are read from _usage, newest first, and counted apart from ve
     worse: 0,
     none: 1,
   });
-  assert.equal(detail.usage.rows[0].at, "2026-11-19T10:00:00.000Z");
-  assert.equal(detail.usage.rows[0].context, "");
-  assert.equal(detail.usage.rows[0].taskId, "");
-  assert.equal(detail.usage.rows[1].at, "2026-11-22T10:00:00.000Z");
-  assert.equal(detail.usage.rows[2].context, "复盘时复用");
-  assert.equal(detail.usage.rows[2].taskId, "T-1");
+  // By the use's own time, newest first: the last line appended (an older
+  // day, as a backfill writes it) reads last.
+  assert.equal(detail.usage.rows[0].at, "2026-11-22T10:00:00.000Z");
+  assert.equal(detail.usage.rows[1].at, "2026-11-21T10:00:00.000Z");
+  assert.equal(detail.usage.rows[1].context, "复盘时复用");
+  assert.equal(detail.usage.rows[1].taskId, "T-1");
+  assert.equal(detail.usage.rows[3].at, "2026-11-19T10:00:00.000Z");
+  assert.equal(detail.usage.rows[3].context, "");
+  assert.equal(detail.usage.rows[3].taskId, "");
   assert.equal(detail.card.useCount, 0);
   assert.equal(detail.card.verifiedCount, 0);
   assert.equal(detail.card.lastUsedAt, "");
@@ -1048,6 +1051,7 @@ test("review: the page gets the report, the record is written, a use is backfill
   const h = harness({
     forms: [
       { at: "2026-11-10", context: "手动复用", result: "better" },
+      { reason: "never used" },
     ],
     confirmed: [true],
   });
@@ -1113,10 +1117,26 @@ test("review: the page gets the report, the record is written, a use is backfill
   assert.equal(stale.cycles, 2);
   assert.ok(report.state.unused.some((row) => row.id === "A-9"));
 
+  // A use done outside the tools, recorded later: counters move, the
+  // usage line keeps the day it happened, and the review remembers it.
+  page.send({ type: "backfill", path: "asset-library/assets/A-9.md" });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  const card = h.files.entries.get("asset-library/assets/A-9.md");
+  assert.match(card, /\nuse_count: 1\n/);
+  assert.match(card, /\nlast_used_at: 2026-11-10T12:00:00\+08:00\n/);
+  const usage = h.files.entries.get("asset-library/_usage/A-9.jsonl");
+  assert.match(usage, /"at":"2026-11-10T12:00:00\+08:00"/);
+  assert.match(usage, /"context":"手动复用"/);
+  assert.match(usage, /"result":"better"/);
+
+  // The card it would deprecate: the review asks for `deprecated` alone,
+  // and the record gets the ask the host actually made.
+  page.send({ type: "deprecate", path: "asset-library/assets/A-9.md" });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+
   // Completing the month writes the record, decisions and answers alike.
   page.send({
     type: "complete",
-    decided: ["A-9: deprecate requested"],
     answers: {
       judgment: "无",
       unused: "A-9",
@@ -1127,19 +1147,40 @@ test("review: the page gets the report, the record is written, a use is backfill
   const record = h.files.entries.get("asset-library/_reviews/2026-11.md");
   assert.ok(record, "the month's record is written");
   assert.match(record, /\nmonth: 2026-11\n/);
-  assert.match(record, /\n  - "A-9"\n/);
+  // The backfill made it used: no stale asset is left to list.
+  assert.match(record, /\nunused:\n  \[\]\n/);
+  assert.match(record, /\n  - "A-9: backfill"\n/);
   assert.match(record, /\n  - "A-9: deprecate requested"\n/);
   assert.match(record, /\nA-9\n/);
+  assert.match(record, /\njudgment_answer: "无"\n/);
 
-  // A use done outside the tools, recorded later: counters move, the
-  // usage line keeps the day it happened.
-  page.send({ type: "backfill", path: "asset-library/assets/A-9.md" });
+  // The month opened again keeps its answers, and a completion that names
+  // none changes neither. (The fixture parses a written file by hand.)
+  h.files.parsed.set("asset-library/_reviews/2026-11.md", {
+    type: "review",
+    month: "2026-11",
+    at: "2026-11-23T21:00:00+08:00",
+    judgment_answer: "无",
+    unused_answer: "A-9",
+    field_answer: "variance",
+    unused: [],
+  });
+  page.send({ type: "refresh" });
   await new Promise((resolve) => setTimeout(resolve, 80));
-  const card = h.files.entries.get("asset-library/assets/A-9.md");
-  assert.match(card, /\nuse_count: 1\n/);
-  assert.match(card, /\nlast_used_at: 2026-11-10T12:00:00\+08:00\n/);
-  const usage = h.files.entries.get("asset-library/_usage/A-9.jsonl");
-  assert.match(usage, /"at":"2026-11-10T12:00:00\+08:00"/);
-  assert.match(usage, /"context":"手动复用"/);
-  assert.match(usage, /"result":"better"/);
+  const again = page.messages.filter((m) => m.type === "review").at(-1);
+  assert.equal(again.state.done, true);
+  assert.deepEqual(again.state.answers, {
+    judgment: "无",
+    unused: "A-9",
+    fields: "variance",
+  });
+  page.send({
+    type: "complete",
+    answers: { judgment: "", unused: "", fields: "" },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  const kept = h.files.entries.get("asset-library/_reviews/2026-11.md");
+  assert.match(kept, /\njudgment_answer: "无"\n/);
+  assert.match(kept, /\nunused_answer: "A-9"\n/);
+  assert.match(kept, /\nfield_answer: "variance"\n/);
 });

@@ -586,7 +586,9 @@ async function loadUsage(key) {
   }
   const counts = { better: 0, same: 0, worse: 0, none: 0 };
   for (const entry of entries) counts[entry.result || "none"] += 1;
-  entries.reverse();
+  // Newest first by the use's own time: a backfill appends an older use
+  // at the end of the log and still reads below the newer ones.
+  entries.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return {
     total: entries.length,
     skipped,
@@ -1154,7 +1156,7 @@ async function requestTransitionFor(
 
 /** Ask to move one card to one of its valid targets. `path` comes from a
  *  list row's menu; without one the card is picked. */
-async function requestTransition(path) {
+async function requestTransition(path, forcedTarget) {
   const records = await loadRecords();
   if (!records) {
     await textus.ui.message(t("assetNoFolder"));
@@ -1179,10 +1181,13 @@ async function requestTransition(path) {
     await textus.ui.message(t("noTargets"));
     return;
   }
-  const target = await textus.ui.pick(
-    targets.map((value) => ({ label: STATUS_TARGET(value), value })),
-    { placeholder: t("pickTarget") },
-  );
+  const target =
+    typeof forcedTarget === "string" && targets.includes(forcedTarget)
+      ? forcedTarget
+      : await textus.ui.pick(
+          targets.map((value) => ({ label: STATUS_TARGET(value), value })),
+          { placeholder: t("pickTarget") },
+        );
   if (!target || !targets.includes(target)) return;
 
   const needsEvidence =
@@ -1248,6 +1253,7 @@ async function requestTransition(path) {
       "user",
     );
     await textus.ui.notice(t("requested", record.title, STATUS_TARGET(target)));
+    return record.id || record.key;
   } catch (error) {
     await textus.ui.message(messageOf(error), { tone: "danger" });
   }
@@ -1813,11 +1819,25 @@ exports.activate = function (ctx) {
       if (!/^\d{4}-\d{2}$/.test(month)) continue;
       out.push({
         month,
+        path: file.path,
         at: text(fm.at),
         unused: (Array.isArray(fm.unused) ? fm.unused : []).map(String),
+        answers: {
+          judgment: text(fm.judgment_answer),
+          unused: text(fm.unused_answer),
+          fields: text(fm.field_answer),
+        },
       });
     }
-    return out.sort((a, b) => a.month.localeCompare(b.month));
+    // A copied or renamed record names the same month: the file named for
+    // the month wins, so one month never counts twice.
+    const byMonth = new Map();
+    for (const review of out) {
+      const named = review.path.endsWith(`/${review.month}.md`);
+      if (!byMonth.has(review.month) || named)
+        byMonth.set(review.month, review);
+    }
+    return [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month));
   }
 
   /** Every asset's usage lines, by id. */
@@ -1825,7 +1845,9 @@ exports.activate = function (ctx) {
     const index = {};
     for (const record of records) {
       if (record.type !== "asset") continue;
-      index[record.id] = (await loadUsage(record.key)).rows;
+      const rows = (await loadUsage(record.key)).rows;
+      index[record.key] = rows;
+      if (text(record.id)) index[record.id] = rows;
     }
     return index;
   }
@@ -1833,7 +1855,8 @@ exports.activate = function (ctx) {
   /** The report the review page draws, plus this month's record when it
    *  has one. */
   async function reviewState() {
-    const records = (await loadRecords()) ?? [];
+    const loaded = await loadRecords();
+    const records = loaded ?? [];
     const reviews = await loadReviews();
     const report = review.buildReport(
       records,
@@ -1844,21 +1867,31 @@ exports.activate = function (ctx) {
     const record = reviews.find((r) => r.month === report.month);
     return {
       ...report,
+      noFolder: !loaded,
       done: Boolean(record),
+      answers: record
+        ? {
+            judgment: record.answers.judgment,
+            unused: record.answers.unused,
+            fields: record.answers.fields,
+          }
+        : null,
       recordPath: record ? review.reviewPath(report.month) : null,
       recordAt: record?.at || null,
     };
   }
 
   /** Writes the month's record; a second completion updates it in place. */
-  async function completeReview(message) {
+  async function completeReview(message, decided) {
     const state = await reviewState();
+    const was = state.answers || {};
     const textValue = review.reviewRecord(state, {
       at: isoLocal(Date.now()),
-      decided: (Array.isArray(message?.decided) ? message.decided : []).map(String),
-      judgmentAnswer: text(message?.answers?.judgment),
-      unusedAnswer: text(message?.answers?.unused),
-      fieldAnswer: text(message?.answers?.fields),
+      decided: (Array.isArray(decided) ? decided : []).map(String),
+      judgmentAnswer:
+        text(message?.answers?.judgment) || was.judgment || "",
+      unusedAnswer: text(message?.answers?.unused) || was.unused || "",
+      fieldAnswer: text(message?.answers?.fields) || was.fields || "",
     });
     const path = review.reviewPath(state.month);
     if (await textus.files.stat(path)) await textus.files.writeText(path, textValue);
@@ -1885,14 +1918,18 @@ exports.activate = function (ctx) {
       at.getDate() !== d
     )
       return null;
-    const today = new Date();
-    if (at.getTime() > today.getTime()) return null;
-    const born = Date.parse(text(created));
-    if (Number.isFinite(born)) {
-      const start = new Date(born);
-      start.setHours(0, 0, 0, 0);
-      if (at.getTime() < start.getTime()) return null;
-    }
+    // Calendar days: today counts before noon, and the card's own date
+    // (as written, in its zone) bounds the day.
+    const pad = (n) => String(n).padStart(2, "0");
+    const dayText = `${match[1]}-${match[2]}-${match[3]}`;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
+      now.getDate(),
+    )}`;
+    if (dayText > today) return null;
+    const bornDay = text(created).slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(bornDay) && dayText < bornDay)
+      return null;
     return isoLocal(at.getTime());
   }
 
@@ -1990,6 +2027,7 @@ exports.activate = function (ctx) {
     await textus.ui.notice(
       t("backfillSaved", record.title, String(counts?.useCount ?? 0)),
     );
+    return record.id || record.key;
   }
 
   ctx.subscriptions.push(
@@ -2025,15 +2063,29 @@ exports.activate = function (ctx) {
       await openDetail(typeof path === "string" ? path : undefined);
     }),
   );
-  // The review page, told its report on ready (and after every action).
+  // The review pages open, and what this visit did to the month: the
+  // record is the host's account, not the page's memory.
+  const reviewPages = new Set();
+  let reviewDecisions = [];
+  const rememberDecision = (line) => {
+    if (!reviewDecisions.includes(line)) reviewDecisions.push(line);
+  };
+  /** The report to the page asking, or to every open review page. */
   async function pushReview(view) {
+    const targets = view ? [view] : [...reviewPages];
+    if (!targets.length) return;
     const state = await reviewState();
-    return view.postMessage(withTokens({ type: "review", state }));
+    for (const page of targets)
+      await page
+        .postMessage(withTokens({ type: "review", state }))
+        .catch(() => {});
   }
 
   ctx.subscriptions.push(
     textus.views.registerWebview("skein.collect.review", {
       async resolve(view) {
+        reviewPages.add(view);
+        view.onDidDispose(() => reviewPages.delete(view));
         // The frame's look first: the first reply carries it.
         await hostTokens();
         view.onDidReceiveMessage(async (message) => {
@@ -2048,18 +2100,27 @@ exports.activate = function (ctx) {
                   await textus.layout.open(message.path);
                 break;
               case "backfill":
-                if (typeof message.path === "string")
-                  await backfillUse(message.path);
-                await pushReview(view);
+                if (typeof message.path === "string") {
+                  const id = await backfillUse(message.path);
+                  if (id) rememberDecision(`${id}: backfill`);
+                }
+                await pushReview();
                 break;
               case "deprecate":
-                if (typeof message.path === "string")
-                  await requestTransition(message.path);
-                await pushReview(view);
+                if (typeof message.path === "string") {
+                  const id = await requestTransition(
+                    message.path,
+                    "deprecated",
+                  );
+                  if (id) rememberDecision(`${id}: deprecate requested`);
+                }
+                await pushReview();
                 break;
               case "complete":
-                await completeReview(message);
-                await pushReview(view);
+                await completeReview(message, reviewDecisions);
+                reviewDecisions = [];
+                await view.postMessage({ type: "completed" }).catch(() => {});
+                await pushReview();
                 break;
             }
           } catch (error) {
