@@ -180,7 +180,7 @@ test("asset list: the provider reads the open folder's asset-library", async () 
 
 test("manifest: the assets tab is a list on desktop and both mobile systems", () => {
   const { manifest } = loadPlugin(DIR);
-  assert.deepEqual(manifest.platforms, ["desktop", "ios"]);
+  assert.deepEqual(manifest.platforms, ["desktop", "ios", "android"]);
   assert.deepEqual(manifest.contributes.sidebarTabs, [
     { id: "skein.collect.assets", title: "%assets%", type: "list" },
   ]);
