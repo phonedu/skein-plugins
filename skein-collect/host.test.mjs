@@ -184,4 +184,11 @@ test("manifest: the assets tab is a list on desktop and both mobile systems", ()
   assert.deepEqual(manifest.contributes.sidebarTabs, [
     { id: "skein.collect.assets", title: "%assets%", type: "list" },
   ]);
+  // The phone's Today line opens the list by the same id.
+  assert.ok(
+    manifest.contributes.commands.some(
+      (c) => c.command === "skein.collect.assets" && c.title === "%assets%",
+    ),
+    "skein.collect.assets is a declared command",
+  );
 });

@@ -1051,6 +1051,46 @@ async function pushState() {
     ).catch(() => {});
 }
 
+// The phone shell's Today also carries the way into the library itself:
+// one status item, a count and the list's page. Desktop keeps its top bar
+// catalogue and Plugins menu, so the item is published on a phone's
+// platforms only.
+const MOBILE = new Set(["ios", "android"]);
+let assetsStatus = null;
+
+function updateAssetsStatus(count) {
+  try {
+    if (!MOBILE.has(textus.env.platform)) return;
+    if (count === null) {
+      if (assetsStatus) assetsStatus.dispose();
+      assetsStatus = null;
+      return;
+    }
+    const item = {
+      text: `${t("assets")} · ${t("assetCount", count)}`,
+      tooltip: t("assets"),
+      command: "skein.collect.assets",
+    };
+    if (!assetsStatus) assetsStatus = textus.ui.statusItem("assets", item);
+    else assetsStatus.update(item);
+  } catch {
+    // A host without the status API (a unit test's stub): the list still
+    // opens from the plugin's own entry.
+  }
+}
+
+/** The library line's count, before the list is open: Today needs it at
+ *  startup, not only after the page's first visit. */
+async function refreshAssetsStatus() {
+  if (!MOBILE.has(textus.env.platform)) return;
+  try {
+    const cards = await loadAssetCards();
+    updateAssetsStatus(cards ? cards.length : null);
+  } catch {
+    updateAssetsStatus(null);
+  }
+}
+
 /** The Today line alone, without reading every card: cheap enough for the
  *  startup passes while the window is still opening its folder. */
 async function refreshPendingStatus() {
@@ -1692,6 +1732,7 @@ exports.activate = function (ctx) {
     async items() {
       const cards = await loadAssetCards();
       if (!cards) {
+        updateAssetsStatus(null);
         list.setMessage(t("assetNoFolder"));
         return [];
       }
@@ -1705,6 +1746,7 @@ exports.activate = function (ctx) {
         now: Date.now(),
         referenced: referencedByTasks(records),
       });
+      updateAssetsStatus(items.length);
       list.setMessage(
         pending.length
           ? t("assetCountPending", items.length, pending.length)
@@ -1736,10 +1778,15 @@ exports.activate = function (ctx) {
     list.refresh();
     await pushState().catch(() => {});
     await pushDetail().catch(() => {});
+    await refreshAssetsStatus().catch(() => {});
   };
   const refresh = () => {
     list.refresh();
-    pushState().catch(() => {});
+    // The confirmations first: Today shows them above the library.
+    void (async () => {
+      await pushState().catch(() => {});
+      await refreshAssetsStatus().catch(() => {});
+    })();
     pushDetail().catch(() => {});
   };
   ctx.subscriptions.push(
@@ -2049,6 +2096,13 @@ exports.activate = function (ctx) {
     }),
   );
   ctx.subscriptions.push(
+    textus.commands.register("skein.collect.assets", async () => {
+      // The phone's Today line and the launcher's page both come here; the
+      // host opens the list where the surface has room for it.
+      await textus.layout.showSidebarTab("skein.collect.assets");
+    }),
+  );
+  ctx.subscriptions.push(
     textus.commands.register("skein.collect.requestTransition", async (path) => {
       await requestTransition(typeof path === "string" ? path : undefined);
     }),
@@ -2298,7 +2352,10 @@ exports.activate = function (ctx) {
   refreshAll();
   for (const delay of [1500, 3500, 8000]) {
     setTimeout(() => {
-      refreshPendingStatus().catch(() => {});
+      void (async () => {
+        await refreshPendingStatus().catch(() => {});
+        await refreshAssetsStatus().catch(() => {});
+      })();
     }, delay);
   }
   // Coming back to the app, or to another document, is another chance for

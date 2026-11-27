@@ -261,7 +261,10 @@ function harness(options = {}) {
   const confirmed = options.confirmed ?? [];
   const opened = [];
   const openedViews = [];
+  const shownTabs = [];
+  const statusItems = [];
   const plugin = loadPlugin(DIR, {
+    env: { platform: options.platform ?? "macos" },
     l10n: { t: (key, ...args) => [key, ...args].join("|") },
     files,
     ui: {
@@ -270,6 +273,13 @@ function harness(options = {}) {
       confirm: async () => (confirmed.length ? confirmed.shift() : true),
       message: async (textValue) => void messages.push(textValue),
       notice: async (textValue) => void notices.push(textValue),
+      statusItem: (id, item) => {
+        statusItems.push({ id, item });
+        return {
+          update: (next) => statusItems.push({ id, item: next }),
+          dispose: () => statusItems.push({ id, disposed: true }),
+        };
+      },
     },
     layout: {
       open: async (path) => void opened.push(path),
@@ -277,6 +287,7 @@ function harness(options = {}) {
         opened.push(id);
         openedViews.push({ id, options: options ?? {} });
       },
+      showSidebarTab: async (id) => void shownTabs.push(id),
     },
   });
   return {
@@ -289,6 +300,8 @@ function harness(options = {}) {
     confirmed,
     opened,
     openedViews,
+    shownTabs,
+    statusItems,
   };
 }
 
@@ -1183,4 +1196,36 @@ test("review: the page gets the report, the record is written, a use is backfill
   assert.match(kept, /\njudgment_answer: "无"\n/);
   assert.match(kept, /\nunused_answer: "A-9"\n/);
   assert.match(kept, /\nfield_answer: "variance"\n/);
+});
+
+test("assets status item: a phone's Today gets the library line and its page command", async () => {
+  const h = harness({ platform: "ios" });
+  await activate(h);
+  // The line is set while starting, not only when the list first opens:
+  // Today needs it before the page has been visited.
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const atStartup = h.statusItems.filter((s) => s.id === "assets").at(-1);
+  assert.ok(atStartup, "the assets line is set at startup on a phone");
+  assert.equal(atStartup.item.command, "skein.collect.assets");
+  assert.match(atStartup.item.text, /assetCount\|/);
+
+  const list = h.plugin.registered.registerList.get("skein.collect.assets");
+  const items = await list.items();
+  assert.ok(items.length > 0, "the fixture's cards are listed");
+
+  // The line's command opens the list page: the host decides where.
+  await h.plugin.run("skein.collect.assets");
+  assert.deepEqual(h.shownTabs, ["skein.collect.assets"]);
+});
+
+test("assets status item: a desktop keeps it out of the status area", async () => {
+  const h = harness({ platform: "macos" });
+  await activate(h);
+  const list = h.plugin.registered.registerList.get("skein.collect.assets");
+  await list.items();
+  assert.equal(
+    h.statusItems.filter((s) => s.id === "assets").length,
+    0,
+    "a desktop's bar is unchanged",
+  );
 });

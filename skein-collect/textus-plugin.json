@@ -1,7 +1,7 @@
 {
   "id": "skein.collect",
   "name": "%name%",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "publisher": "skein",
   "description": "%description%",
   "license": "MIT",
@@ -25,6 +25,9 @@
     "ai.tools",
     "project.data"
   ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "contributes": {
     "commands": [
       {
@@ -46,6 +49,10 @@
       {
         "command": "skein.collect.review",
         "title": "%reviewTitle%"
+      },
+      {
+        "command": "skein.collect.assets",
+        "title": "%assets%"
       }
     ],
     "menus": {
