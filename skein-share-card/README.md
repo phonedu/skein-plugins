@@ -2,9 +2,14 @@
 
 Turn the document in front into a shareable PNG card, a long image, or a set of paged cards. The plugin includes Memo, Ruled Notebook, and Dark Bulletin templates and keeps rendering local to Textus.
 
+![Memo template](https://github.com/phonedu/skein-plugins/raw/master/docs/screenshots/share-card-memo.jpg)
+
 ## Install
 
-In Textus, open **Settings › Extensions › Plugins**, choose **More › Load a plugin folder…**, and select `skein-share-card`. Turn the plugin on and grant the requested document and folder permissions.
+Download `Skein-share-card-1.0.4.textusplugin` from the
+[release](https://github.com/phonedu/skein-plugins/releases/tag/skein-share-card-v1.0.4)
+and use **Install from file…** in Textus's Extensions page. Needs Textus 1.4.4
+or newer; desktop only.
 
 ## Use
 
@@ -17,7 +22,7 @@ Front matter keys `title`, `author`, `date`, `source`, `source_url`, `book`, `av
 
 The rasterizer is implemented in `rasterize.js`: it clones the card, inlines computed styles, serializes it through an SVG `foreignObject`, draws that SVG into a canvas, and returns PNG bytes. It follows the same technique as `html-to-image`, but no third-party package or asset is bundled.
 
-When page resources change, update the plugin version and the matching `?v=1.0.3` values in `page.html` together.
+When page resources change, update the plugin version and the matching `?v=1.0.4` values in `page.html` together.
 
 ## Known limitations
 

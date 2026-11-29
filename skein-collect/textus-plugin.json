@@ -1,7 +1,7 @@
 {
   "id": "skein.collect",
   "name": "%name%",
-  "version": "1.7.3",
+  "version": "1.7.4",
   "publisher": "skein",
   "description": "%description%",
   "license": "MIT",

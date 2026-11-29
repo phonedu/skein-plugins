@@ -4,6 +4,13 @@ The collect entry of the Skein asset loop: one shortcut, one field, and
 the thought lands in the library's `asset-library/inbox/` as a raw note
 since 0.5.1: a capture is a card of the loop from the moment it is saved.
 
+## Install
+
+Download `Skein-collect-1.7.4.textusplugin` from the
+[release](https://github.com/phonedu/skein-plugins/releases/tag/skein-collect-v1.7.4)
+and use **Install from file…** in Textus's Extensions page. Needs Textus
+1.4.3 or newer; desktop, iOS and Android.
+
 - **Collect a Note**: **Plugins › Collect a Note** (bind a shortcut to
   the command in Settings › Shortcuts). A one-field form opens; what you
   write becomes `asset-library/inbox/N-YYYYMMDD-xxxx.md` with the shared
