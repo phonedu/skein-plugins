@@ -1,0 +1,52 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import renderer from "../render-card.js";
+
+test("markdown parser covers v1 block syntax", () => {
+  const blocks = renderer.parseMarkdown('# Title\n\n> Quote\n\n- one\n  - nested\n\n```js\nx()\n```\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n![alt](img.png)');
+  assert.deepEqual(blocks.map((block) => block.type), ["heading", "quote", "list", "code", "table", "image"]);
+  assert.equal(blocks[2].items[0].children[0].text, "nested");
+  assert.equal(blocks[4].rows.length, 1);
+});
+
+test("inline parser escapes html and supports formatting and formulas as code", () => {
+  const html = renderer.inlineMarkdown('<x> **bold** *em* ~~gone~~ `code` [link](https://x) $x+y$');
+  assert.match(html, /&lt;x&gt;/);
+  assert.match(html, /<strong>bold<\/strong>/);
+  assert.match(html, /<em>em<\/em>/);
+  assert.match(html, /<del>gone<\/del>/);
+  assert.match(html, /<a>link<\/a>/);
+  assert.match(html, /class="formula"/);
+});
+
+test("inline images become inert asset markers instead of network-capable sources", () => {
+  const html = renderer.inlineMarkdown("before ![map](img/map.png) ![remote](https://example.test/x.png)");
+  assert.match(html, /class="card-inline-image"/);
+  assert.match(html, /data-src="img\/map\.png"/);
+  assert.match(html, /data-src="https:\/\/example\.test\/x\.png"/);
+  assert.doesNotMatch(html, /<img/);
+});
+
+test("card variables include inline spacing and typography settings", () => {
+  const calls = [];
+  renderer.applyCardVariables({ setProperty: (name, value) => calls.push([name, value]) }, {
+    padding: 44, radius: 16, fontSize: 15, lineHeight: 180, letterSpacing: 25, paragraphSpacing: 10,
+  });
+  assert.deepEqual(calls, [
+    ["--card-padding", "44px"], ["--card-radius", "16px"], ["--card-font-size", "15px"],
+    ["--card-line-height", "1.8"], ["--card-letter-spacing", "0.25em"], ["--card-paragraph-gap", "10px"],
+  ]);
+});
+
+test("rendered cards omit an empty footer", () => {
+  const card = renderer.renderCard(fakeDocument(), { markdown: "Body", meta: {}, settings: { showSource: false, showPage: false } });
+  assert.equal(card.children.some((child) => child.tagName === "FOOTER"), false);
+});
+
+function fakeDocument() {
+  const make = (tagName) => ({
+    tagName: tagName.toUpperCase(), children: [], dataset: {}, className: "", style: { setProperty() {} }, textContent: "", innerHTML: "",
+    append(...nodes) { this.children.push(...nodes); }, querySelectorAll() { return []; },
+  });
+  return { createElement: make };
+}

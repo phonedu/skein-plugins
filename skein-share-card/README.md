@@ -1,0 +1,29 @@
+# Skein Share Card
+
+Turn the document in front into a shareable PNG card, a long image, or a set of paged cards. The plugin includes Memo, Ruled Notebook, and Dark Bulletin templates and keeps rendering local to Textus.
+
+## Install
+
+In Textus, open **Settings › Extensions › Plugins**, choose **More › Load a plugin folder…**, and select `skein-share-card`. Turn the plugin on and grant the requested document and folder permissions.
+
+## Use
+
+Run **Plugins › Share Card** with a document in front. Adjust the five setting groups, choose long or paged output and 1x or 2x, then use **Save to library**. Files are written under `附件/卡片/`.
+Move saved files with the file manager when another location is needed.
+
+Front matter keys `title`, `author`, `date`, `source`, `source_url`, `book`, `avatar`, and `logo` are recognized. Relative images, avatars, and logos must be inside the open folder.
+
+## Implementation notes
+
+The rasterizer is implemented in `rasterize.js`: it clones the card, inlines computed styles, serializes it through an SVG `foreignObject`, draws that SVG into a canvas, and returns PNG bytes. It follows the same technique as `html-to-image`, but no third-party package or asset is bundled.
+
+When page resources change, update the plugin version and the matching `?v=1.0.3` values in `page.html` together.
+
+## Known limitations
+
+- v1 has solid backgrounds only; there are no textures.
+- Inline and block formulas are shown as monospace text, not rendered with KaTeX.
+- There is no phone interface in v1.
+- Preview images are limited to files inside the open folder. Unreadable images become alt-text placeholders.
+- A heading paired with its following block, protected list, code block, table, or other oversized block that is taller than a page occupies its own page and is reduced slightly; it is not split internally.
+- `foreignObject` output is verified for Chromium/WebView2 only; macOS WKWebView still needs device testing.

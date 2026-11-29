@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="textus-resource:page.css?v=1.0.3">
+  <title data-t="name"></title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="tx-bar app-header">
+      <strong data-t="name"></strong><span id="document-name" class="document-name"></span><span class="tx-spacer"></span>
+      <button id="reset" class="tx-button small" data-t="reset"></button>
+      <button id="set-default" class="tx-button small" data-t="setDefault"></button>
+    </header>
+    <main class="workspace">
+      <section class="preview-pane" aria-live="polite">
+        <span class="preview-label" data-t="preview"></span>
+        <span class="meta-badge" data-t="metaBadge"></span>
+        <div id="stage" class="card-stage"><div id="card-mount"></div></div>
+        <div id="pager" class="tx-pager" hidden>
+          <button id="previous" class="tx-icon-button" data-t-label="previous"><span class="tx-icon" data-icon="left"></span></button>
+          <span id="page-value" class="tx-value"></span>
+          <button id="next" class="tx-icon-button" data-t-label="next"><span class="tx-icon" data-icon="right"></span></button>
+        </div>
+        <div class="zoom-pill tx-segmented" role="group" data-control="zoom">
+          <button class="tx-segment" data-value="fit" data-t="fit"></button><button class="tx-segment" data-value="1" data-t="zoom100"></button><button class="tx-segment" data-value="2" data-t="zoom200"></button>
+        </div>
+      </section>
+      <aside class="settings-rail">
+        <nav class="rail-tabs tx-segmented" role="tablist" data-control="section">
+          <button class="tx-segment" role="tab" data-value="style" data-t="styleShort" data-t-title="style"></button><button class="tx-segment" role="tab" data-value="content" data-t="contentShort" data-t-title="content"></button><button class="tx-segment" role="tab" data-value="layout" data-t="layoutShort" data-t-title="layout"></button><button class="tx-segment" role="tab" data-value="appearance" data-t="appearanceShort" data-t-title="appearance"></button><button class="tx-segment" role="tab" data-value="type" data-t="typeShort" data-t-title="type"></button>
+        </nav>
+        <div id="controls" class="rail-controls tx-scroll-fade"></div>
+      </aside>
+    </main>
+    <footer class="action-bar tx-bar">
+      <div class="tx-segmented" role="group" data-control="mode"><button class="tx-segment" data-value="long" data-t="long"></button><button class="tx-segment" data-value="paged" data-t="paged"></button></div>
+      <div class="tx-segmented" role="group" data-control="scale"><button class="tx-segment" data-value="1">1x</button><button class="tx-segment" data-value="2">2x</button></div>
+      <span class="export-hint" data-t="exportHint" data-t-title="exportHintTitle"></span><span class="tx-spacer"></span>
+      <button id="save" class="tx-button primary"><span data-t="saveLibrary"></span></button>
+    </footer>
+  </div>
+  <script src="textus-resource:card-core.js?v=1.0.3"></script>
+  <script src="textus-resource:render-card.js?v=1.0.3"></script>
+  <script src="textus-resource:rasterize.js?v=1.0.3"></script>
+  <script src="textus-resource:page.js?v=1.0.3"></script>
+</body>
+</html>

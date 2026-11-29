@@ -1,0 +1,3 @@
+# Agent scratch and artifact folders that live inside the checkout.
+.artideck/
+.ryugi/
