@@ -18,7 +18,7 @@ const shortLabels = {
 };
 
 test("manifest version invalidates cached page resources", () => {
-  assert.equal(manifest.version, "1.3.1");
+  assert.equal(manifest.version, "1.3.2");
 });
 
 test("manifest has the same complete localization keys for all ten languages", () => {

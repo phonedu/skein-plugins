@@ -136,9 +136,9 @@ test("all page resources use the manifest cache version", () => {
   }
 });
 
-test("plugin version and cache maintenance note are 1.3.1", () => {
-  assert.equal(manifest.version, "1.3.1");
-  assert.match(readme, /1\.3\.1/);
+test("plugin version and cache maintenance note are 1.3.2", () => {
+  assert.equal(manifest.version, "1.3.2");
+  assert.match(readme, /1\.3\.2/);
   assert.match(readme, /version/i);
 });
 
