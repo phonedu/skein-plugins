@@ -36,6 +36,7 @@
     style.setProperty("--card-title-ratio", String((Number(settings.titleScale) || 175) / 100));
     style.setProperty("--card-angle", `${Number(settings.bgAngle) || 135}deg`);
     style.setProperty("--card-texture-opacity", String((Number(settings.textureOpacity ?? 12)) / 100));
+    style.setProperty("--card-watermark-opacity", String((Number(settings.watermarkOpacity ?? 100)) / 100));
     style.setProperty("--card-line-height", String((settings.lineHeight || 180) / 100));
     style.setProperty("--card-letter-spacing", `${(settings.letterSpacing || 0) / 100}em`);
     style.setProperty("--card-paragraph-gap", `${settings.paragraphSpacing ?? 17}px`);
@@ -167,9 +168,17 @@
     card.append(content);
     const footer = doc.createElement("footer");
     if (settings.showSource !== false && meta.sourceLabel) { const source = doc.createElement("span"); source.textContent = `${labels.excerpt || ""}${meta.sourceLabel}`; footer.append(source); }
-    if (settings.watermark) { const watermark = doc.createElement("span"); watermark.className = "card-watermark"; watermark.textContent = settings.watermark; footer.append(watermark); }
     if (settings.showPage !== false && meta.page) { const page = doc.createElement("span"); page.className = "card-page"; page.textContent = String(meta.page).padStart(2, "0"); footer.append(page); }
     if (footer.children.length) card.append(footer);
+    // The watermark is a corner mark in the card's margin, not a footer
+    // item: it must not push the byline or the page number around.
+    if (settings.watermark) {
+      const watermark = doc.createElement("span");
+      watermark.className = "card-watermark";
+      watermark.dataset.position = settings.watermarkPosition || "bottom-right";
+      watermark.textContent = settings.watermark;
+      card.append(watermark);
+    }
     return card;
   }
 

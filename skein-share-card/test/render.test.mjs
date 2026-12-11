@@ -35,8 +35,21 @@ test("card variables include inline spacing and typography settings", () => {
   });
   assert.deepEqual(calls, [
     ["--card-padding", "44px"], ["--card-radius", "16px"], ["--card-font-size", "15px"], ["--card-title-ratio", "1.75"], ["--card-angle", "135deg"], ["--card-texture-opacity", "0.12"],
-    ["--card-line-height", "1.8"], ["--card-letter-spacing", "0.25em"], ["--card-paragraph-gap", "10px"],
+    ["--card-watermark-opacity", "1"], ["--card-line-height", "1.8"], ["--card-letter-spacing", "0.25em"], ["--card-paragraph-gap", "10px"],
   ]);
+});
+
+test("the watermark is a corner mark, not a footer item", () => {
+  const card = renderer.renderCard(fakeDocument(), {
+    markdown: "Body", meta: { author: "Lin", page: 2 },
+    settings: { watermark: "@lin", watermarkPosition: "top-left", watermarkOpacity: 40, showAuthor: true, showPage: true },
+  });
+  const footer = card.children.find((child) => child.tagName === "FOOTER");
+  assert.equal(card.children.some((child) => child.className === "card-watermark"), true);
+  assert.equal(footer.children.some((child) => child.className === "card-watermark"), false);
+  const mark = card.children.find((child) => child.className === "card-watermark");
+  assert.equal(mark.dataset.position, "top-left");
+  assert.equal(mark.textContent, "@lin");
 });
 
 test("rendered cards omit an empty footer", () => {

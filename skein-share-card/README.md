@@ -6,8 +6,8 @@ Turn the document in front into a shareable PNG card, a long image, or a set of 
 
 ## Install
 
-Download `Skein-share-card-1.6.0.textusplugin` from the
-[release](https://github.com/phonedu/skein-plugins/releases/tag/skein-share-card-v1.6.0)
+Download `Skein-share-card-1.7.0.textusplugin` from the
+[release](https://github.com/phonedu/skein-plugins/releases/tag/skein-share-card-v1.7.0)
 and use **Install from file…** in Textus's Extensions page. Needs Textus 1.4.11
 or newer; desktop only.
 
@@ -17,6 +17,8 @@ Run **Plugins › Share Card** with a document in front. Adjust the five setting
 Move saved files with the file manager when another location is needed.
 
 **Look** offers a solid, gradient or transparent background (with an angle), and a texture — grid, dots or diagonal lines — with its own strength.
+
+**Watermark**: Content › Watermark takes a line of text, Content › Watermark position puts it in one of the four card corners, and Content › Watermark opacity fades it. It sits in the card margin, so it never moves the byline or the page number.
 
 **File › Export › PNG card** writes one image of the whole note with the usual save dialog, using the settings saved with **Set as default**. **File › Export › SVG card** writes the same card as a vector file (pictures inlined, text and shapes vector). Both are a single file, so the paged set still comes from Save to library.
 
@@ -29,11 +31,10 @@ Front matter keys `title`, `author`, `date`, `source`, `source_url`, `book`, `av
 
 The rasterizer is implemented in `rasterize.js`: it clones the card, inlines computed styles, serializes it through an SVG `foreignObject`, draws that SVG into a canvas, and returns PNG bytes. It follows the same technique as `html-to-image`, but no third-party package or asset is bundled.
 
-When page resources change, update the plugin version and the matching `?v=1.6.0` values in `page.html` together.
+When page resources change, update the plugin version and the matching `?v=1.7.0` values in `page.html` together.
 
 ## Known limitations
 
-- v1 has solid backgrounds only; there are no textures.
 - Inline and block formulas are shown as monospace text, not rendered with KaTeX.
 - There is no phone interface in v1.
 - Preview images are limited to files inside the open folder. Unreadable images become alt-text placeholders.

@@ -85,6 +85,17 @@ test("normalization keeps the decoration settings and falls back safely", () => 
   assert.equal(fixed.titleRule, "none");
 });
 
+test("watermark position and opacity normalize to the offered corners and range", () => {
+  const factory = { ...core.templateSettings("memo"), mode: "paged", scale: 1 };
+  for (const position of ["top-left", "top-right", "bottom-left", "bottom-right"]) {
+    assert.equal(core.normalizeSettings({ ...factory, watermarkPosition: position }, factory).watermarkPosition, position);
+  }
+  assert.equal(core.normalizeSettings({ ...factory, watermarkPosition: "centre" }, factory).watermarkPosition, "bottom-right");
+  assert.equal(core.normalizeSettings({ ...factory, watermarkOpacity: 0 }, factory).watermarkOpacity, 10);
+  assert.equal(core.normalizeSettings({ ...factory, watermarkOpacity: 400 }, factory).watermarkOpacity, 100);
+  assert.equal(core.normalizeSettings({ ...factory }, factory).watermarkOpacity, 100);
+});
+
 test("5B ratio table exposes exact 1080-based dimensions", () => {
   assert.deepEqual(core.RATIO_SIZES, {
     "1:1": [1080, 1080], "3:4": [1080, 1440], "4:3": [1080, 810], "3:2": [1080, 720],
