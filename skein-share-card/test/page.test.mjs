@@ -44,6 +44,16 @@ test("PDF and ZIP save every page through the same host save message", () => {
   assert.match(html, /id="save-zip"[^>]*data-t="saveZip"/);
 });
 
+test("an export snapshots the settings and blocks changes while it writes", () => {
+  assert.match(page, /const snapshot = \{ mode: settings\.mode, scale: settings\.scale \}/);
+  assert.match(page, /buildOutputs\(now, snapshot\)/);
+  assert.match(page, /snapshot\.mode === "paged"/);
+  assert.match(page, /const scale = Number\(snapshot\.scale\) \|\| 1/);
+  assert.match(page, /controls\.forEach\(\(control\) => \{ control\.disabled = true; \}\)/);
+  const exportAll = page.match(/async function exportAll[\s\S]*?\n}/)?.[0] || "";
+  assert.match(exportAll, /finally[\s\S]*controls\.forEach\(\(control\) => \{ control\.disabled = false; \}\)/);
+});
+
 test("card width remains 1080px across root font sizes and host chrome scaling", () => {
   const hostScaledCss = css.replace(/(^|[\s(,\/+*])(-?\d*\.?\d+)px\b/g, (match, prefix, value) => Number(value) >= 3 ? `${prefix}${Number(value) * 1.1}px` : match);
   assert.match(css, /--card-px:\s*calc\(1px \* var\(--chrome-scale, 1\) \/ var\(--chrome-scale, 1\)\)/);
@@ -148,9 +158,9 @@ test("all page resources use the manifest cache version", () => {
   }
 });
 
-test("plugin version and cache maintenance note are 1.10.0", () => {
-  assert.equal(manifest.version, "1.10.0");
-  assert.match(readme, /1\.10\.0/);
+test("plugin version and cache maintenance note are 1.10.1", () => {
+  assert.equal(manifest.version, "1.10.1");
+  assert.match(readme, /1\.10\.1/);
   assert.match(readme, /version/i);
 });
 

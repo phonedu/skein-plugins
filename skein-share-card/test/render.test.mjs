@@ -46,6 +46,11 @@ test("headings carry their level so pagination can split at ##", () => {
   assert.equal(content.children[1].dataset.blockLevel, undefined);
 });
 
+test("a page-break marker needs no blank line to be a marker", () => {
+  assert.deepEqual(renderer.parseMarkdown("before\n<!-- pagebreak -->\nafter").map((block) => block.type), ["paragraph", "break", "paragraph"]);
+  assert.deepEqual(renderer.parseMarkdown("before\n\n<!-- pagebreak -->\nafter").map((block) => block.type), ["paragraph", "break", "paragraph"]);
+});
+
 test("a page-break marker becomes a hidden block, not card text", () => {
   const markdown = "before\n\n<!-- pagebreak -->\n\nafter";
   const blocks = renderer.parseMarkdown(markdown);

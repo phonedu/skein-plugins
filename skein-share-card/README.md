@@ -6,8 +6,8 @@ Turn the document in front into a shareable PNG card, a long image, or a set of 
 
 ## Install
 
-Download `Skein-share-card-1.10.0.textusplugin` from the
-[release](https://github.com/phonedu/skein-plugins/releases/tag/skein-share-card-v1.10.0)
+Download `Skein-share-card-1.10.1.textusplugin` from the
+[release](https://github.com/phonedu/skein-plugins/releases/tag/skein-share-card-v1.10.1)
 and use **Install from file…** in Textus's Extensions page. Needs Textus 1.4.11
 or newer; desktop only.
 
@@ -35,7 +35,7 @@ Front matter keys `title`, `author`, `date`, `source`, `source_url`, `book`, `av
 
 The rasterizer is implemented in `rasterize.js`: it clones the card, inlines computed styles, serializes it through an SVG `foreignObject`, draws that SVG into a canvas, and returns PNG bytes. It follows the same technique as `html-to-image`, but no third-party package or asset is bundled.
 
-When page resources change, update the plugin version and the matching `?v=1.10.0` values in `page.html` together.
+When page resources change, update the plugin version and the matching `?v=1.10.1` values in `page.html` together.
 
 ## Known limitations
 

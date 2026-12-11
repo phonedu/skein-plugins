@@ -58,6 +58,33 @@ test("webview sends host front matter, persists defaults, and writes binary PNG 
   assert.deepEqual(writes, [["附件/卡片/a-p1-2.png", [1, 2]]]);
 });
 
+test("asset paths cannot name an absolute or UNC file, even encoded", () => {
+  const normalize = (path) => {
+    const out = [];
+    for (const part of String(path).replace(/\\/g, "/").split("/")) {
+      if (!part || part === ".") continue;
+      if (part === ".." && out.length && out.at(-1) !== "..") out.pop();
+      else out.push(part);
+    }
+    return out.join("/") || ".";
+  };
+  const plugin = loadPlugin(DIR, {
+    l10n: { t: (key) => key },
+    path: {
+      dirname: (path) => path.replace(/\/[^/]*$/, ""),
+      join: (...parts) => normalize(parts.filter(Boolean).join("/")),
+      normalize,
+    },
+  });
+  const relative = plugin.exports.relativeAsset;
+  assert.equal(relative("notes/doc.md", "img/a.png"), "notes/img/a.png");
+  assert.equal(relative("notes/daily/doc.md", "../img/a.png"), "notes/img/a.png");
+  assert.equal(relative("notes/doc.md", "../../outside.png"), null);
+  for (const bad of ["C:\\secret.png", "/etc/passwd", "\\\\server\\share\\x.png", "%43%3A%5Csecret.png", "https://example.test/x.png", "data:image/png;base64,AA"]) {
+    assert.equal(relative("notes/doc.md", bad), null, bad);
+  }
+});
+
 test("asset request resolves a path relative to the document and returns bytes", async () => {
   let provider;
   const sent = [];

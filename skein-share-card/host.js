@@ -28,9 +28,14 @@ const toBytes = (value) => {
 
 function relativeAsset(documentPath, assetPath) {
   const raw = String(assetPath || "");
-  if (!raw || /^(?:data:|https?:|[A-Za-z]:|\/)/i.test(raw)) return null;
+  // No scheme, drive or UNC name: those name a file directly, not a path
+  // relative to the note. The host refuses them too; this says so earlier.
+  if (!raw || /^(?:data:|https?:|[A-Za-z]:|[\\/])/i.test(raw)) return null;
+  let decoded;
+  try { decoded = decodeURIComponent(raw); } catch { return null; }
+  if (/^(?:data:|https?:|[A-Za-z]:|[\\/])/i.test(decoded)) return null;
   const base = documentPath ? textus.path.dirname(documentPath) : "";
-  const joined = textus.path.normalize(textus.path.join(base, decodeURIComponent(raw)));
+  const joined = textus.path.normalize(textus.path.join(base, decoded));
   if (joined === ".." || joined.startsWith("../")) return null;
   return joined;
 }

@@ -1,7 +1,7 @@
 {
   "id": "skein.share-card",
   "name": "%name%",
-  "version": "1.10.0",
+  "version": "1.10.1",
   "publisher": "skein",
   "description": "%description%",
   "license": "MIT",

@@ -28,6 +28,8 @@
 
   const tableCells = (line) => line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
   const isTableDivider = (line) => /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
+  // A marker line of its own, with or without blank lines around it.
+  const isPageBreak = (line) => /^<!--\s*(?:pagebreak|page-break)\s*-->$/i.test(line.trim());
 
   function applyCardVariables(style, settings = {}) {
     style.setProperty("--card-padding", `${settings.padding || 74}px`);
@@ -100,9 +102,9 @@
       const image = line.match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+".*?")?\)\s*$/);
       if (image) { blocks.push({ type: "image", alt: image[1], src: image[2], protected: true }); i += 1; continue; }
       // A marker of its own: the author's page break, invisible in the card.
-      if (/^<!--\s*(?:pagebreak|page-break)\s*-->$/i.test(line.trim())) { blocks.push({ type: "break" }); i += 1; continue; }
+      if (isPageBreak(line)) { blocks.push({ type: "break" }); i += 1; continue; }
       const body = [line]; i += 1;
-      while (i < lines.length && lines[i].trim() && !/^(#{1,6})\s|^```|^>\s?|^(\s{0,4})([-+*]|\d+[.)])\s+/.test(lines[i]) && !(lines[i].includes("|") && isTableDivider(lines[i + 1] || ""))) body.push(lines[i++]);
+      while (i < lines.length && lines[i].trim() && !isPageBreak(lines[i]) && !/^(#{1,6})\s|^```|^>\s?|^(\s{0,4})([-+*]|\d+[.)])\s+/.test(lines[i]) && !(lines[i].includes("|") && isTableDivider(lines[i + 1] || ""))) body.push(lines[i++]);
       blocks.push({ type: "paragraph", text: body.join("\n") });
     }
     return blocks;

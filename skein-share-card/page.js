@@ -236,18 +236,19 @@ function syncSelected() {
   $$('[data-control="zoom"] .tx-segment').forEach((node) => node.setAttribute("aria-selected", String(node.dataset.value === zoom)));
 }
 
-async function buildOutputs(now) {
+async function buildOutputs(now, snapshot) {
   const mount = $("#card-mount");
   mount.style.zoom = "1"; mount.style.transform = "none";
-  const cards = settings.mode === "paged" ? pages : [pages[0]];
+  const cards = snapshot.mode === "paged" ? pages : [pages[0]];
+  const scale = Number(snapshot.scale) || 1;
   const outputs = [];
   for (let index = 0; index < cards.length; index += 1) {
     mount.replaceChildren(cards[index]);
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const estimatedHeight = Math.ceil(Math.max(cards[index].scrollHeight, cards[index].offsetHeight) * (Number(settings.scale) || 1));
-    if (estimatedHeight > 32000 && settings.mode === "long") api.postMessage({ type: "notice", message: tr("longWarning") });
-    const result = await raster.toPng(cards[index], Number(settings.scale) || 1);
-    outputs.push({ name: core.exportFileName(fileName(documentState.path), now, settings.mode, index + 1), bytes: result.bytes, width: result.width, height: result.height });
+    const estimatedHeight = Math.ceil(Math.max(cards[index].scrollHeight, cards[index].offsetHeight) * scale);
+    if (estimatedHeight > 32000 && snapshot.mode === "long") api.postMessage({ type: "notice", message: tr("longWarning") });
+    const result = await raster.toPng(cards[index], scale);
+    outputs.push({ name: core.exportFileName(fileName(documentState.path), now, snapshot.mode, index + 1), bytes: result.bytes, width: result.width, height: result.height });
   }
   return outputs;
 }
@@ -255,10 +256,15 @@ async function buildOutputs(now) {
 async function exportAll(kind) {
   const buttons = ["save", "save-pdf", "save-zip"].map((id) => $(`#${id}`));
   buttons.forEach((button) => { button.disabled = true; });
+  // The page set and the output size are taken once: a settings click during
+  // the loop must not change the files that are already being written.
+  const snapshot = { mode: settings.mode, scale: settings.scale };
+  const controls = $$(".settings-rail button, .settings-rail input, .action-bar button, .zoom-pill button, #reset, #set-default");
+  controls.forEach((control) => { control.disabled = true; });
   const mount = $("#card-mount");
   try {
     const now = new Date();
-    const outputs = await buildOutputs(now);
+    const outputs = await buildOutputs(now, snapshot);
     if (kind === "zip") {
       api.postMessage({ type: "save", files: [{ name: core.exportBundleName(fileName(documentState.path), now, "zip"), bytes: ShareCardBundle.pngsToZip(outputs) }] });
     } else if (kind === "pdf") {
@@ -267,7 +273,11 @@ async function exportAll(kind) {
       api.postMessage({ type: "save", files: outputs.map(({ name, bytes }) => ({ name, bytes })) });
     }
   } catch (error) { showError(String(error?.message ?? error)); }
-  finally { buttons.forEach((button) => { button.disabled = false; }); mount.replaceChildren(pages[pageIndex]); applyZoom(); }
+  finally {
+    buttons.forEach((button) => { button.disabled = false; });
+    controls.forEach((control) => { control.disabled = false; });
+    mount.replaceChildren(pages[pageIndex]); applyZoom();
+  }
 }
 
 function showError(message) { $("#save").disabled = false; $("#save").title = message; }
