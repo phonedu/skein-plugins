@@ -7,6 +7,7 @@ const VIEW = "skein.share-card.preview";
 const DEFAULTS_KEY = "defaults";
 const CARD_DIR = "附件/卡片";
 const FORMAT_ID = "png";
+const SVG_FORMAT_ID = "svg";
 const AVATAR_KEY = "avatar";
 const t = (key, ...args) => textus.l10n.t(key, ...args);
 const factorySettings = () => ({
@@ -89,7 +90,9 @@ function exportMeta(parsed, settings, documentPath, mtime) {
   return meta;
 }
 
-async function renderCardPng(input, ctx) {
+/** Mounts the card for File › Export and runs `render` on it; the frame is
+ *  the only place a format runs, and both formats share this card. */
+async function renderExportCard(input, ctx, render) {
   const markdown = String(input?.markdown ?? "");
   const path = input?.path ?? null;
   const settings = exportSettings(await ctx.storage.global.get(DEFAULTS_KEY));
@@ -123,18 +126,25 @@ async function renderCardPng(input, ctx) {
       markdown: parsed.body, meta, assets, settings,
       labels: { words: t("words", "{0}"), minutes: t("minutes", "{0}"), excerpt: t("excerpt"), logo: t("logo") },
     });
-    card.classList.add(`border-${settings.border}`, `font-${settings.font}`, `bg-${settings.background}`, `accent-${settings.accent}`, `output-${settings.mode}`);
+    card.classList.add(`border-${settings.border}`, `font-${settings.font}`, `bg-${settings.background}`, `accent-${settings.accent}`, `paper-${settings.paper}`, `title-rule-${settings.titleRule}`, `align-${settings.align}`, `output-${settings.mode}`);
     stage.append(card);
     // A fresh <img> has no intrinsic size until decoded, and the clone copies
     // computed width/height, so an undecoded picture would export at 0×0.
     await Promise.all([...card.querySelectorAll("img")].map((image) => image.decode().catch(() => {})));
-    const result = await raster.toPng(card, Number(settings.scale) || 1);
-    return result.bytes;
+    return await render(card, settings);
   } finally {
     stage.remove();
     style.remove();
   }
 }
+
+const renderCardPng = (input, ctx) =>
+  renderExportCard(input, ctx, (card, settings) =>
+    raster.toPng(card, Number(settings.scale) || 1).then((result) => result.bytes),
+  );
+
+const renderCardSvg = (input, ctx) =>
+  renderExportCard(input, ctx, (card) => Promise.resolve(raster.toSvg(card)));
 
 exports.activate = function (ctx) {
   ctx.subscriptions.push(
@@ -152,11 +162,16 @@ exports.activate = function (ctx) {
   let registerFormat = null;
   try { registerFormat = textus.export.registerFormat; } catch { registerFormat = null; }
   if (typeof registerFormat === "function") {
-    ctx.subscriptions.push(registerFormat.call(textus.export, FORMAT_ID, {
-      label: t("exportCard"),
-      extension: "png",
-      export: (doc) => renderCardPng(doc, ctx),
-    }));
+    for (const [id, labelKey, extension, handler] of [
+      [FORMAT_ID, "exportCard", "png", renderCardPng],
+      [SVG_FORMAT_ID, "exportSvg", "svg", renderCardSvg],
+    ]) {
+      ctx.subscriptions.push(registerFormat.call(textus.export, id, {
+        label: t(labelKey),
+        extension,
+        export: (doc) => handler(doc, ctx),
+      }));
+    }
   }
 
   ctx.subscriptions.push(textus.views.registerWebview(VIEW, {
@@ -217,4 +232,4 @@ exports.activate = function (ctx) {
 
 };
 
-Object.assign(exports, { factorySettings, safeSettings, relativeAsset, toBytes, exportSettings, exportMeta, assetPathsOf, renderCardPng });
+Object.assign(exports, { factorySettings, safeSettings, relativeAsset, toBytes, exportSettings, exportMeta, assetPathsOf, renderCardPng, renderCardSvg });

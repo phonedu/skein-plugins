@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import renderer from "../render-card.js";
+import raster from "../rasterize.js";
 
 test("markdown parser covers v1 block syntax", () => {
   const blocks = renderer.parseMarkdown('# Title\n\n> Quote\n\n- one\n  - nested\n\n```js\nx()\n```\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n![alt](img.png)');
@@ -50,3 +51,26 @@ function fakeDocument() {
   });
   return { createElement: make };
 }
+
+test("the SVG document wraps the styled card in a foreignObject", () => {
+  const node = {
+    offsetWidth: 1080,
+    offsetHeight: 720,
+    setAttribute() {},
+    cloneNode() {
+      return { setAttribute() {}, querySelectorAll() { return []; } };
+    },
+    querySelectorAll() {
+      return [];
+    },
+  };
+  globalThis.getComputedStyle = () => ({ [Symbol.iterator]: function* () {}, getPropertyValue: () => "" });
+  globalThis.XMLSerializer = class {
+    serializeToString() {
+      return "<article/>";
+    }
+  };
+  const svg = raster.toSvg(node);
+  assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="1080" height="720" viewBox="0 0 1080 720">/);
+  assert.match(svg, /<foreignObject width="100%" height="100%">/);
+});

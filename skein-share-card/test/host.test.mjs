@@ -94,7 +94,7 @@ test("notice messages are forwarded to the host UI", async () => {
   assert.deepEqual(notices, ["Long image warning"]);
 });
 
-test("registers one PNG export format that renders the whole note from the saved defaults", async () => {
+test("registers PNG and SVG export formats over the same card", async () => {
   const formats = [];
   const stored = new Map([["defaults", { template: "ruled", mode: "paged", scale: 2 }]]);
   const plugin = loadPlugin(DIR, {
@@ -103,11 +103,15 @@ test("registers one PNG export format that renders the whole note from the saved
   });
   const ctx = await plugin.activate();
   ctx.storage.global.get = async (key) => stored.get(key);
-  assert.equal(formats.length, 1);
-  const [id, format] = formats[0];
-  assert.equal(id, "png");
-  assert.equal(format.extension, "png");
-  assert.equal(typeof format.export, "function");
+  assert.equal(formats.length, 2);
+  const [pngId, png] = formats[0];
+  assert.equal(pngId, "png");
+  assert.equal(png.extension, "png");
+  assert.equal(typeof png.export, "function");
+  const [svgId, svg] = formats[1];
+  assert.equal(svgId, "svg");
+  assert.equal(svg.extension, "svg");
+  assert.equal(typeof svg.export, "function");
   const settings = plugin.exports.exportSettings(stored.get("defaults"));
   assert.equal(settings.mode, "long");
   assert.equal(settings.template, "ruled");
