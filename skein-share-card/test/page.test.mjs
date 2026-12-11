@@ -148,9 +148,9 @@ test("all page resources use the manifest cache version", () => {
   }
 });
 
-test("plugin version and cache maintenance note are 1.9.0", () => {
-  assert.equal(manifest.version, "1.9.0");
-  assert.match(readme, /1\.9\.0/);
+test("plugin version and cache maintenance note are 1.10.0", () => {
+  assert.equal(manifest.version, "1.10.0");
+  assert.match(readme, /1\.10\.0/);
   assert.match(readme, /version/i);
 });
 
@@ -211,6 +211,13 @@ test("layout offers height or heading pagination and names the break marker", ()
   assert.match(page, /level: Number\(node\.dataset\.blockLevel\) \|\| 0/);
   assert.match(page, /paginateBlocks\(blocks, available, \{ byHeading: settings\.pagination === "heading" \}\)/);
   assert.match(page, /group\.filter\(\(item\) => item\.type !== "break"\)/);
+});
+
+test("page totals reach the card so 1 / N can be rendered", () => {
+  assert.match(page, /let pageTotal = 0/);
+  assert.match(page, /pageTotal = groups\.length/);
+  assert.match(page, /pages: pageTotal \|\| 0/);
+  assert.match(page, /chipGroup\("pageStyle","pageStyle",\[\["padded","pagePadded"\],\["plain","pagePlain"\],\["of","pageOf"\]\]\)/);
 });
 
 test("look offers background style, angle, texture and its strength", () => {

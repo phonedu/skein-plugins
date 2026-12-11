@@ -6,8 +6,8 @@ Turn the document in front into a shareable PNG card, a long image, or a set of 
 
 ## Install
 
-Download `Skein-share-card-1.9.0.textusplugin` from the
-[release](https://github.com/phonedu/skein-plugins/releases/tag/skein-share-card-v1.9.0)
+Download `Skein-share-card-1.10.0.textusplugin` from the
+[release](https://github.com/phonedu/skein-plugins/releases/tag/skein-share-card-v1.10.0)
 and use **Install from file…** in Textus's Extensions page. Needs Textus 1.4.11
 or newer; desktop only.
 
@@ -20,7 +20,7 @@ Move saved files with the file manager when another location is needed.
 
 **Watermark**: Content › Watermark takes a line of text, Content › Watermark position puts it in one of the four card corners, and Content › Watermark opacity fades it. It sits in the card margin, so it never moves the byline or the page number.
 
-**Paged output** splits by height by default; Layout › Pagination can split at every `##` heading instead. A line holding only `<!-- pagebreak -->` breaks the page wherever you put it.
+**Paged output** splits by height by default; Layout › Pagination can split at every `##` heading instead. A line holding only `<!-- pagebreak -->` breaks the page wherever you put it. Draw the number as `01`, `1` or `1 / 4` under Layout › Page number style.
 
 **Save PDF** writes the whole page set as one PDF (page images, so no selectable text); **Save ZIP** packs the same PNGs into one file. Both take their pages from the preview, so the count and order are exactly what you see. A transparent background is flattened onto white in the PDF.
 
@@ -35,7 +35,7 @@ Front matter keys `title`, `author`, `date`, `source`, `source_url`, `book`, `av
 
 The rasterizer is implemented in `rasterize.js`: it clones the card, inlines computed styles, serializes it through an SVG `foreignObject`, draws that SVG into a canvas, and returns PNG bytes. It follows the same technique as `html-to-image`, but no third-party package or asset is bundled.
 
-When page resources change, update the plugin version and the matching `?v=1.9.0` values in `page.html` together.
+When page resources change, update the plugin version and the matching `?v=1.10.0` values in `page.html` together.
 
 ## Known limitations
 

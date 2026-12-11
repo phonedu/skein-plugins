@@ -22,6 +22,7 @@ let assets = {};
 let profileAvatar = "";
 let pages = [];
 let pageIndex = 0;
+let pageTotal = 0;
 let section = "style";
 let zoom = "fit";
 let renderVersion = 0;
@@ -30,7 +31,7 @@ const fileName = (path) => String(path || tr("untitled")).replace(/^.*[\\/]/, ""
 const titleText = () => parsed.meta.title || core.baseName(documentState.path) || tr("untitled");
 const metaFor = (page) => {
   const words = core.countWords(parsed.body);
-  const meta = { ...parsed.meta, date: parsed.meta.date || documentState.mtime || "", fileName: fileName(documentState.path), title: titleText(), words, minutes: core.readingMinutes(words), page };
+  const meta = { ...parsed.meta, date: parsed.meta.date || documentState.mtime || "", fileName: fileName(documentState.path), title: titleText(), words, minutes: core.readingMinutes(words), page, pages: pageTotal || 0 };
   meta.sourceLabel = core.sourceLabel(settings.sourceMode, meta);
   return meta;
 };
@@ -102,7 +103,7 @@ function decorateCard(card) {
 function makeCard(page) { return decorateCard(renderer.renderCard(document, cardInput(page))); }
 
 function splitCards() {
-  if (settings.mode !== "paged") return [makeCard(1)];
+  if (settings.mode !== "paged") { pageTotal = 1; return [makeCard(1)]; }
   const mount = $("#card-mount");
   mount.style.zoom = "1"; mount.style.transform = "none";
   const measurement = makeCard(1);
@@ -113,6 +114,7 @@ function splitCards() {
   const available = Math.max(405, measurement.clientHeight - $(".card-header", measurement).offsetHeight - (footer?.offsetHeight || 0) - 203);
   const blocks = [...content.children].map((node) => ({ node, type: node.dataset.blockType, level: Number(node.dataset.blockLevel) || 0, protected: node.dataset.protected === "true", height: node.getBoundingClientRect().height + Number(settings.paragraphSpacing || 0) }));
   const groups = core.paginateBlocks(blocks, available, { byHeading: settings.pagination === "heading" });
+  pageTotal = groups.length;
   return groups.map((group, index) => {
     const card = makeCard(index + 1); const target = $(".card-content", card); target.replaceChildren(...group.filter((item) => item.type !== "break").map((item) => item.node.cloneNode(true)));
     if (core.isOversizeGroup(group, available)) card.classList.add("is-oversize");
@@ -178,7 +180,7 @@ const pageBreakHint = () => `<p class="ratio-note"><code>${renderer.escapeHtml("
 function layoutControls() {
   const custom = settings.ratio === "custom" ? `<div class="custom-size"><label class="control-group"><span class="control-label">${tr("width")}</span><input class="tx-input" type="number" data-number="customWidth" min="600" max="2400" value="${settings.customWidth}"></label><label class="control-group"><span class="control-label">${tr("height")}</span><input class="tx-input" type="number" data-number="customHeight" min="600" max="2400" value="${settings.customHeight}"></label></div>` : "";
   return groupHeading("size") + chipGroup("ratio","ratio",[["auto","auto"],["1:1","1:1"],["3:4","3:4"],["4:3","4:3"],["3:2","3:2"],["2:3","2:3"],["3:5","3:5"],["9:16","9:16"],["16:9","16:9"],["custom","custom"]]) + `<p class="ratio-note">3:5 · ${tr("nonNative")}</p>` + custom
-    + groupHeading("layoutGroup") + chipGroup("mode","mode",[["long","long"],["paged","paged"]]) + chipGroup("pagination","pagination",[["height","pageByHeight"],["heading","pageByHeading"]]) + pageBreakHint()
+    + groupHeading("layoutGroup") + chipGroup("mode","mode",[["long","long"],["paged","paged"]]) + chipGroup("pagination","pagination",[["height","pageByHeight"],["heading","pageByHeading"]]) + chipGroup("pageStyle","pageStyle",[["padded","pagePadded"],["plain","pagePlain"],["of","pageOf"]]) + pageBreakHint()
     + chipGroup("density","padding",[["51","compact"],["74","standard"],["101","spacious"]]) + range("padding","padding",40,121) + range("radius","radius",7,47) + chipGroup("layoutPreset","layout",[["title","titleFirst"],["quote","quoteFirst"],["badge","badgeStyle"]]);
 }
 

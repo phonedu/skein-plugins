@@ -171,7 +171,15 @@
     card.append(content);
     const footer = doc.createElement("footer");
     if (settings.showSource !== false && meta.sourceLabel) { const source = doc.createElement("span"); source.textContent = `${labels.excerpt || ""}${meta.sourceLabel}`; footer.append(source); }
-    if (settings.showPage !== false && meta.page) { const page = doc.createElement("span"); page.className = "card-page"; page.textContent = String(meta.page).padStart(2, "0"); footer.append(page); }
+    if (settings.showPage !== false && meta.page) {
+      const page = doc.createElement("span");
+      page.className = "card-page";
+      const total = Number(meta.pages) || 0;
+      page.textContent = settings.pageStyle === "plain" ? String(meta.page)
+        : settings.pageStyle === "of" ? `${meta.page} / ${total || 1}`
+          : String(meta.page).padStart(2, "0");
+      footer.append(page);
+    }
     if (footer.children.length) card.append(footer);
     // The watermark is a corner mark in the card's margin, not a footer
     // item: it must not push the byline or the page number around.

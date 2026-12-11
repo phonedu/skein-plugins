@@ -96,6 +96,14 @@ test("watermark position and opacity normalize to the offered corners and range"
   assert.equal(core.normalizeSettings({ ...factory }, factory).watermarkOpacity, 100);
 });
 
+test("page number style normalizes to the three offered forms", () => {
+  const factory = { ...core.templateSettings("memo"), mode: "paged", scale: 1 };
+  for (const style of ["padded", "plain", "of"]) {
+    assert.equal(core.normalizeSettings({ ...factory, pageStyle: style }, factory).pageStyle, style);
+  }
+  assert.equal(core.normalizeSettings({ ...factory, pageStyle: "roman" }, factory).pageStyle, "padded");
+});
+
 test("5B ratio table exposes exact 1080-based dimensions", () => {
   assert.deepEqual(core.RATIO_SIZES, {
     "1:1": [1080, 1080], "3:4": [1080, 1440], "4:3": [1080, 810], "3:2": [1080, 720],

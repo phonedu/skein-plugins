@@ -57,6 +57,21 @@ test("a page-break marker becomes a hidden block, not card text", () => {
   assert.equal(content.children.some((child) => String(child.textContent).includes("pagebreak")), false);
 });
 
+test("the page number takes one of the three offered styles", () => {
+  const pageText = (pageStyle) => {
+    const card = renderer.renderCard(fakeDocument(), {
+      markdown: "Body", meta: { page: 2, pages: 4 },
+      settings: { pageStyle, showSource: false },
+    });
+    const footer = card.children.find((child) => child.tagName === "FOOTER");
+    return footer.children.find((child) => child.className === "card-page").textContent;
+  };
+  assert.equal(pageText("padded"), "02");
+  assert.equal(pageText("plain"), "2");
+  assert.equal(pageText("of"), "2 / 4");
+  assert.equal(pageText(undefined), "02");
+});
+
 test("the watermark is a corner mark, not a footer item", () => {
   const card = renderer.renderCard(fakeDocument(), {
     markdown: "Body", meta: { author: "Lin", page: 2 },
