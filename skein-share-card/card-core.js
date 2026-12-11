@@ -13,7 +13,7 @@
   // same values must render the same card.
   const TEMPLATES = {
     memo: { template: "memo", ratio: "1:1", layout: "quote", background: "paper", accent: "rust", font: "serif", fontSize: 25, lineHeight: 180, letterSpacing: 0, paragraphSpacing: 17, padding: 74, radius: 27, border: "line", paper: "plain", titleRule: "none" },
-    ruled: { template: "ruled", ratio: "1:1", layout: "title", background: "white", accent: "blue", font: "sans", fontSize: 24, lineHeight: 190, letterSpacing: 0, paragraphSpacing: 14, padding: 68, radius: 17, border: "card", paper: "ringed", titleRule: "none" },
+    ruled: { template: "ruled", ratio: "1:1", layout: "title", background: "white", accent: "blue", font: "sans", fontSize: 24, lineHeight: 190, letterSpacing: 0, paragraphSpacing: 14, padding: 68, radius: 17, border: "card", paper: "ruled", titleRule: "none" },
     bulletin: { template: "bulletin", ratio: "1:1", layout: "badge", background: "dark", accent: "yellow", font: "sans", fontSize: 24, lineHeight: 165, letterSpacing: 1, paragraphSpacing: 20, padding: 64, radius: 14, border: "none", paper: "plain", titleRule: "thick" },
     magazine: { template: "magazine", ratio: "1:1", layout: "title", background: "white", accent: "rust", font: "serif", fontSize: 25, lineHeight: 175, letterSpacing: 0, paragraphSpacing: 18, padding: 80, radius: 7, border: "none", paper: "plain", titleRule: "double" },
     warm: { template: "warm", ratio: "1:1", layout: "quote", background: "warm", accent: "rust", font: "serif", fontSize: 25, lineHeight: 185, letterSpacing: 0, paragraphSpacing: 18, padding: 72, radius: 20, border: "line", paper: "plain", titleRule: "none" },

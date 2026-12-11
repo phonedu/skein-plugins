@@ -68,7 +68,7 @@ test("every template is a complete preset of setting values", () => {
     assert.equal(preset.ratio, "1:1", id);
   }
   assert.equal(core.templateSettings("memo").paper, "plain");
-  assert.equal(core.templateSettings("ruled").paper, "ringed");
+  assert.equal(core.templateSettings("ruled").paper, "ruled");
   assert.equal(core.templateSettings("bulletin").titleRule, "thick");
   assert.equal(core.templateSettings("magazine").titleRule, "double");
   assert.equal(core.templateSettings("warm").background, "warm");
