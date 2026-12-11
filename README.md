@@ -28,7 +28,8 @@ each row's status, date and id; a card opens into its own page.
 ## skein.share-card — a note as a picture
 
 Turns the open note into a shareable PNG card, 1080 px wide: memo, ruled
-notebook or dark bulletin, with ratio presets from 1:1 to 16:9 (plus custom
+notebook, dark bulletin, magazine, warm paper or grid, with paper and
+title-rule settings under them, ratio presets from 1:1 to 16:9 (plus custom
 sizes) and 1x or 2x output. **Save to library** writes the card under
 `附件/卡片/`; **File › Export › PNG card** writes one image straight from the
 document. The preview's zoom never changes the exported size.

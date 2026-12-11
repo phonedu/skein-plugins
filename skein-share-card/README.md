@@ -1,6 +1,6 @@
 # Skein Share Card
 
-Turn the document in front into a shareable PNG card, a long image, or a set of paged cards. The plugin includes Memo, Ruled Notebook, and Dark Bulletin templates and keeps rendering local to Textus.
+Turn the document in front into a shareable PNG card, a long image, or a set of paged cards. The plugin includes Memo, Ruled Notebook, Dark Bulletin, Magazine, Warm Paper and Grid templates, keeps rendering local to Textus, and every template is a complete set of the same settings you can edit by hand.
 
 ![Memo template](https://github.com/phonedu/skein-plugins/raw/master/docs/screenshots/share-card-memo.jpg)
 
