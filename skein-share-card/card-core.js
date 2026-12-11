@@ -12,12 +12,12 @@
   // write, nothing that CSS keys off the template id. Two templates with the
   // same values must render the same card.
   const TEMPLATES = {
-    memo: { template: "memo", ratio: "1:1", layout: "quote", background: "paper", accent: "rust", font: "serif", fontSize: 25, lineHeight: 180, letterSpacing: 0, paragraphSpacing: 17, padding: 74, radius: 27, border: "line", paper: "plain", titleRule: "none" , titleScale: 175, align: "left" , bgStyle: "solid", bgAngle: 135, texture: "none", textureOpacity: 12, watermarkPosition: "bottom-right", watermarkOpacity: 100 },
-    ruled: { template: "ruled", ratio: "1:1", layout: "title", background: "white", accent: "blue", font: "sans", fontSize: 24, lineHeight: 190, letterSpacing: 0, paragraphSpacing: 14, padding: 68, radius: 17, border: "card", paper: "ruled", titleRule: "none" , titleScale: 175, align: "left" , bgStyle: "solid", bgAngle: 135, texture: "none", textureOpacity: 12, watermarkPosition: "bottom-right", watermarkOpacity: 100 },
-    bulletin: { template: "bulletin", ratio: "1:1", layout: "badge", background: "dark", accent: "yellow", font: "sans", fontSize: 24, lineHeight: 165, letterSpacing: 1, paragraphSpacing: 20, padding: 64, radius: 14, border: "none", paper: "plain", titleRule: "thick" , titleScale: 165, align: "left" , bgStyle: "solid", bgAngle: 135, texture: "none", textureOpacity: 12, watermarkPosition: "bottom-right", watermarkOpacity: 100 },
-    magazine: { template: "magazine", ratio: "1:1", layout: "title", background: "white", accent: "rust", font: "serif", fontSize: 25, lineHeight: 175, letterSpacing: 0, paragraphSpacing: 18, padding: 80, radius: 7, border: "none", paper: "plain", titleRule: "double" , titleScale: 190, align: "left" , bgStyle: "solid", bgAngle: 135, texture: "none", textureOpacity: 12, watermarkPosition: "bottom-right", watermarkOpacity: 100 },
-    warm: { template: "warm", ratio: "1:1", layout: "quote", background: "warm", accent: "rust", font: "serif", fontSize: 25, lineHeight: 185, letterSpacing: 0, paragraphSpacing: 18, padding: 72, radius: 20, border: "line", paper: "plain", titleRule: "none" , titleScale: 175, align: "left" , bgStyle: "solid", bgAngle: 135, texture: "none", textureOpacity: 12, watermarkPosition: "bottom-right", watermarkOpacity: 100 },
-    grid: { template: "grid", ratio: "1:1", layout: "title", background: "white", accent: "red", font: "sans", fontSize: 24, lineHeight: 175, letterSpacing: 5, paragraphSpacing: 16, padding: 76, radius: 0, border: "none", paper: "plain", titleRule: "thin" , titleScale: 160, align: "left" , bgStyle: "solid", bgAngle: 135, texture: "none", textureOpacity: 12, watermarkPosition: "bottom-right", watermarkOpacity: 100 },
+    memo: { template: "memo", ratio: "1:1", layout: "quote", background: "paper", accent: "rust", font: "serif", fontSize: 25, lineHeight: 180, letterSpacing: 0, paragraphSpacing: 17, padding: 74, radius: 27, border: "line", paper: "plain", titleRule: "none" , titleScale: 175, align: "left" , bgStyle: "solid", bgAngle: 135, texture: "none", textureOpacity: 12, watermarkPosition: "bottom-right", watermarkOpacity: 100, pagination: "height" },
+    ruled: { template: "ruled", ratio: "1:1", layout: "title", background: "white", accent: "blue", font: "sans", fontSize: 24, lineHeight: 190, letterSpacing: 0, paragraphSpacing: 14, padding: 68, radius: 17, border: "card", paper: "ruled", titleRule: "none" , titleScale: 175, align: "left" , bgStyle: "solid", bgAngle: 135, texture: "none", textureOpacity: 12, watermarkPosition: "bottom-right", watermarkOpacity: 100, pagination: "height" },
+    bulletin: { template: "bulletin", ratio: "1:1", layout: "badge", background: "dark", accent: "yellow", font: "sans", fontSize: 24, lineHeight: 165, letterSpacing: 1, paragraphSpacing: 20, padding: 64, radius: 14, border: "none", paper: "plain", titleRule: "thick" , titleScale: 165, align: "left" , bgStyle: "solid", bgAngle: 135, texture: "none", textureOpacity: 12, watermarkPosition: "bottom-right", watermarkOpacity: 100, pagination: "height" },
+    magazine: { template: "magazine", ratio: "1:1", layout: "title", background: "white", accent: "rust", font: "serif", fontSize: 25, lineHeight: 175, letterSpacing: 0, paragraphSpacing: 18, padding: 80, radius: 7, border: "none", paper: "plain", titleRule: "double" , titleScale: 190, align: "left" , bgStyle: "solid", bgAngle: 135, texture: "none", textureOpacity: 12, watermarkPosition: "bottom-right", watermarkOpacity: 100, pagination: "height" },
+    warm: { template: "warm", ratio: "1:1", layout: "quote", background: "warm", accent: "rust", font: "serif", fontSize: 25, lineHeight: 185, letterSpacing: 0, paragraphSpacing: 18, padding: 72, radius: 20, border: "line", paper: "plain", titleRule: "none" , titleScale: 175, align: "left" , bgStyle: "solid", bgAngle: 135, texture: "none", textureOpacity: 12, watermarkPosition: "bottom-right", watermarkOpacity: 100, pagination: "height" },
+    grid: { template: "grid", ratio: "1:1", layout: "title", background: "white", accent: "red", font: "sans", fontSize: 24, lineHeight: 175, letterSpacing: 5, paragraphSpacing: 16, padding: 76, radius: 0, border: "none", paper: "plain", titleRule: "thin" , titleScale: 160, align: "left" , bgStyle: "solid", bgAngle: 135, texture: "none", textureOpacity: 12, watermarkPosition: "bottom-right", watermarkOpacity: 100, pagination: "height" },
   };
   const RATIO_SIZES = Object.freeze({
     "1:1": Object.freeze([1080, 1080]), "3:4": Object.freeze([1080, 1440]), "4:3": Object.freeze([1080, 810]),
@@ -130,7 +130,7 @@
       template: Object.keys(TEMPLATES), layout: ["title", "quote", "badge"], background: ["paper", "white", "warm", "yellow", "dark"],
       font: ["sans", "serif", "mono"], border: ["none", "line", "card"], accent: ["rust", "blue", "green", "red", "yellow"],
       paper: ["plain", "ruled", "ringed"], titleRule: ["none", "thin", "double", "thick"], align: ["left", "center"], bgStyle: ["solid", "gradient", "transparent"], texture: ["none", "grain", "dots", "lines"], watermarkPosition: ["top-left", "top-right", "bottom-left", "bottom-right"],
-      ratio: ["auto", ...Object.keys(RATIO_SIZES), "custom"], mode: ["long", "paged"], sourceMode: ["document", "book"],
+      ratio: ["auto", ...Object.keys(RATIO_SIZES), "custom"], mode: ["long", "paged"], pagination: ["height", "heading"], sourceMode: ["document", "book"],
     };
     if (normalized.sourceMode === "hidden") {
       normalized.sourceMode = "document";
@@ -152,14 +152,21 @@
   const numberedName = (name, number) => String(name).replace(/(\.[^.]+)?$/, `-${number}$1`);
   const isOversizeGroup = (group, capacity) => group.reduce((sum, item) => sum + (Number(item.height) || 0), 0) > capacity;
 
-  function paginateBlocks(blocks, capacity) {
+  // `byHeading` starts a page at every level-2 heading; a break marker
+  // (a line of its own, `<!-- pagebreak -->`) always starts one. Height
+  // splitting still applies inside a section.
+  function paginateBlocks(blocks, capacity, options = {}) {
+    const byHeading = options.byHeading === true;
     const pages = [];
     let page = [];
     let height = 0;
     const flush = () => { if (page.length) pages.push(page); page = []; height = 0; };
     for (let index = 0; index < blocks.length; index += 1) {
       const block = blocks[index];
-      const next = block.type === "heading" ? blocks[index + 1] : null;
+      if (block.type === "break") { flush(); continue; }
+      if (byHeading && block.type === "heading" && block.level === 2) flush();
+      const after = blocks[index + 1];
+      const next = block.type === "heading" && after && after.type !== "break" && !(byHeading && after.type === "heading") ? after : null;
       const unit = next ? [block, next] : [block];
       const needed = unit.reduce((sum, item) => sum + (Number(item.height) || 0), 0);
       if (page.length && height + needed > capacity) flush();

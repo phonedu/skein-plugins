@@ -135,6 +135,30 @@ test("pagination keeps protected blocks intact and heading with following block"
   ]);
 });
 
+test("a page-break marker always starts a new page and never occupies height", () => {
+  const blocks = [{ type: "paragraph", height: 20 }, { type: "break", height: 0 }, { type: "paragraph", height: 20 }];
+  assert.deepEqual(core.paginateBlocks(blocks, 100).map((page) => page.map((block) => block.type)), [["paragraph"], ["paragraph"]]);
+  assert.deepEqual(core.paginateBlocks([{ type: "break", height: 0 }, { type: "paragraph", height: 20 }], 100).map((page) => page.map((block) => block.type)), [["paragraph"]]);
+});
+
+test("heading pagination starts a page at each level-2 heading only", () => {
+  const blocks = [
+    { type: "paragraph", height: 20 },
+    { type: "heading", level: 3, height: 10 },
+    { type: "paragraph", height: 20 },
+    { type: "heading", level: 2, height: 10 },
+    { type: "paragraph", height: 20 },
+    { type: "heading", level: 2, height: 10 },
+    { type: "paragraph", height: 20 },
+  ];
+  assert.deepEqual(core.paginateBlocks(blocks, 1000).map((page) => page.map((block) => block.type)), [["paragraph", "heading", "paragraph", "heading", "paragraph", "heading", "paragraph"]]);
+  assert.deepEqual(core.paginateBlocks(blocks, 1000, { byHeading: true }).map((page) => page.map((block) => block.type)), [
+    ["paragraph", "heading", "paragraph"],
+    ["heading", "paragraph"],
+    ["heading", "paragraph"],
+  ]);
+});
+
 test("oversized protected block occupies its own page", () => {
   const huge = { type: "table", height: 300, protected: true };
   assert.deepEqual(core.paginateBlocks([{ type: "paragraph", height: 20 }, huge], 100), [

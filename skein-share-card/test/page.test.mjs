@@ -135,9 +135,9 @@ test("all page resources use the manifest cache version", () => {
   }
 });
 
-test("plugin version and cache maintenance note are 1.7.0", () => {
-  assert.equal(manifest.version, "1.7.0");
-  assert.match(readme, /1\.7\.0/);
+test("plugin version and cache maintenance note are 1.8.0", () => {
+  assert.equal(manifest.version, "1.8.0");
+  assert.match(readme, /1\.8\.0/);
   assert.match(readme, /version/i);
 });
 
@@ -188,6 +188,16 @@ test("type controls carry alignment and a title size; border moved to Look", () 
   assert.match(appearance, /chipGroup\("border"/);
   assert.match(css, /\.card-header h1 \{[^}]*--card-title-ratio/);
   assert.match(css, /\.share-card\.align-center \.card-header/);
+});
+
+test("layout offers height or heading pagination and names the break marker", () => {
+  const layout = page.match(/function layoutControls\(\)[\s\S]*?\n}/)?.[0] || "";
+  assert.match(layout, /chipGroup\("pagination","pagination",\[\["height","pageByHeight"\],\["heading","pageByHeading"\]\]\)/);
+  assert.match(page, /pageBreakHint\(\)/);
+  assert.match(page, /escapeHtml\("<!-- pagebreak -->"\)/);
+  assert.match(page, /level: Number\(node\.dataset\.blockLevel\) \|\| 0/);
+  assert.match(page, /paginateBlocks\(blocks, available, \{ byHeading: settings\.pagination === "heading" \}\)/);
+  assert.match(page, /group\.filter\(\(item\) => item\.type !== "break"\)/);
 });
 
 test("look offers background style, angle, texture and its strength", () => {

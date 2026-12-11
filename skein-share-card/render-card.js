@@ -99,6 +99,8 @@
       }
       const image = line.match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+".*?")?\)\s*$/);
       if (image) { blocks.push({ type: "image", alt: image[1], src: image[2], protected: true }); i += 1; continue; }
+      // A marker of its own: the author's page break, invisible in the card.
+      if (/^<!--\s*(?:pagebreak|page-break)\s*-->$/i.test(line.trim())) { blocks.push({ type: "break" }); i += 1; continue; }
       const body = [line]; i += 1;
       while (i < lines.length && lines[i].trim() && !/^(#{1,6})\s|^```|^>\s?|^(\s{0,4})([-+*]|\d+[.)])\s+/.test(lines[i]) && !(lines[i].includes("|") && isTableDivider(lines[i + 1] || ""))) body.push(lines[i++]);
       blocks.push({ type: "paragraph", text: body.join("\n") });
@@ -108,6 +110,7 @@
 
   function blockElement(doc, block, assets) {
     let element;
+    if (block.type === "break") { element = doc.createElement("div"); element.className = "card-break"; element.hidden = true; return element; }
     if (block.type === "heading") element = doc.createElement(`h${block.level}`);
     else if (block.type === "paragraph") element = doc.createElement("p");
     else if (block.type === "quote") element = doc.createElement("blockquote");
@@ -164,7 +167,7 @@
     if (bits.length) { const span = doc.createElement("span"); span.textContent = bits.join(" · "); byline.append(span); }
     header.append(byline); card.append(header);
     const content = doc.createElement("section"); content.className = "card-content";
-    for (const block of parseMarkdown(markdown)) { const element = blockElement(doc, block, assets); element.dataset.blockType = block.type; if (block.protected) element.dataset.protected = "true"; content.append(element); }
+    for (const block of parseMarkdown(markdown)) { const element = blockElement(doc, block, assets); element.dataset.blockType = block.type; if (block.level) element.dataset.blockLevel = String(block.level); if (block.protected) element.dataset.protected = "true"; content.append(element); }
     card.append(content);
     const footer = doc.createElement("footer");
     if (settings.showSource !== false && meta.sourceLabel) { const source = doc.createElement("span"); source.textContent = `${labels.excerpt || ""}${meta.sourceLabel}`; footer.append(source); }

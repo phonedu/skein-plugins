@@ -39,6 +39,24 @@ test("card variables include inline spacing and typography settings", () => {
   ]);
 });
 
+test("headings carry their level so pagination can split at ##", () => {
+  const card = renderer.renderCard(fakeDocument(), { markdown: "## 一节\n\n正文", meta: {}, settings: {} });
+  const content = card.children.find((child) => child.className === "card-content");
+  assert.equal(content.children[0].dataset.blockLevel, "2");
+  assert.equal(content.children[1].dataset.blockLevel, undefined);
+});
+
+test("a page-break marker becomes a hidden block, not card text", () => {
+  const markdown = "before\n\n<!-- pagebreak -->\n\nafter";
+  const blocks = renderer.parseMarkdown(markdown);
+  assert.deepEqual(blocks.map((block) => block.type), ["paragraph", "break", "paragraph"]);
+  const card = renderer.renderCard(fakeDocument(), { markdown, meta: {}, settings: {} });
+  const content = card.children.find((child) => child.className === "card-content");
+  const marker = content.children.find((child) => child.className === "card-break");
+  assert.equal(marker.hidden, true);
+  assert.equal(content.children.some((child) => String(child.textContent).includes("pagebreak")), false);
+});
+
 test("the watermark is a corner mark, not a footer item", () => {
   const card = renderer.renderCard(fakeDocument(), {
     markdown: "Body", meta: { author: "Lin", page: 2 },
