@@ -22,13 +22,26 @@ test("ordinary choices update in place so the active control keeps focus", () =>
 });
 
 test("save normalizes zoom, warns through host, sends typed bytes, and always enables button", () => {
-  const save = page.match(/async function save[\s\S]*?\n}/)?.[0] || "";
-  assert.match(save, /style\.zoom\s*=\s*"1"/);
-  assert.match(save, /type:\s*"notice"/);
-  assert.doesNotMatch(save, /confirm\(/);
-  assert.match(save, /bytes:\s*result\.bytes/);
-  assert.match(save, /finally[\s\S]*button\.disabled\s*=\s*false/);
-  assert.doesNotMatch(save, /getBoundingClientRect/);
+  const build = page.match(/async function buildOutputs[\s\S]*?\n}/)?.[0] || "";
+  assert.match(build, /style\.zoom\s*=\s*"1"/);
+  assert.match(build, /type:\s*"notice"/);
+  assert.match(build, /bytes:\s*result\.bytes/);
+  assert.doesNotMatch(build, /getBoundingClientRect/);
+  const exportAll = page.match(/async function exportAll[\s\S]*?\n}/)?.[0] || "";
+  assert.doesNotMatch(exportAll, /confirm\(/);
+  assert.match(exportAll, /finally[\s\S]*button\.disabled\s*=\s*false/);
+});
+
+test("PDF and ZIP save every page through the same host save message", () => {
+  const exportAll = page.match(/async function exportAll[\s\S]*?\n}/)?.[0] || "";
+  assert.match(exportAll, /kind === "zip"[\s\S]*ShareCardBundle\.pngsToZip\(outputs\)/);
+  assert.match(exportAll, /kind === "pdf"[\s\S]*ShareCardBundle\.pagesToPdf\(outputs\)/);
+  assert.match(exportAll, /core\.exportBundleName\([^;]*"zip"\)/);
+  assert.match(exportAll, /core\.exportBundleName\([^;]*"pdf"\)/);
+  assert.match(page, /\$\("#save-pdf"\)\.onclick = \(\) => exportAll\("pdf"\)/);
+  assert.match(page, /\$\("#save-zip"\)\.onclick = \(\) => exportAll\("zip"\)/);
+  assert.match(html, /id="save-pdf"[^>]*data-t="savePdf"/);
+  assert.match(html, /id="save-zip"[^>]*data-t="saveZip"/);
 });
 
 test("card width remains 1080px across root font sizes and host chrome scaling", () => {
@@ -130,14 +143,14 @@ test("card-scoped CSS declarations contain no host-scalable px literals", () => 
 test("all page resources use the manifest cache version", () => {
   const v = manifest.version;
   assert.ok(html.includes(`textus-resource:page.css?v=${v}`));
-  for (const script of ["card-core.js", "render-card.js", "rasterize.js", "page.js"]) {
+  for (const script of ["card-core.js", "render-card.js", "rasterize.js", "bundle.js", "page.js"]) {
     assert.ok(html.includes(`textus-resource:${script}?v=${v}`));
   }
 });
 
-test("plugin version and cache maintenance note are 1.8.0", () => {
-  assert.equal(manifest.version, "1.8.0");
-  assert.match(readme, /1\.8\.0/);
+test("plugin version and cache maintenance note are 1.9.0", () => {
+  assert.equal(manifest.version, "1.9.0");
+  assert.match(readme, /1\.9\.0/);
   assert.match(readme, /version/i);
 });
 

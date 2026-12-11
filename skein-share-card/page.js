@@ -234,24 +234,38 @@ function syncSelected() {
   $$('[data-control="zoom"] .tx-segment').forEach((node) => node.setAttribute("aria-selected", String(node.dataset.value === zoom)));
 }
 
-async function save() {
-  const button = $("#save"); button.disabled = true;
+async function buildOutputs(now) {
+  const mount = $("#card-mount");
+  mount.style.zoom = "1"; mount.style.transform = "none";
+  const cards = settings.mode === "paged" ? pages : [pages[0]];
+  const outputs = [];
+  for (let index = 0; index < cards.length; index += 1) {
+    mount.replaceChildren(cards[index]);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const estimatedHeight = Math.ceil(Math.max(cards[index].scrollHeight, cards[index].offsetHeight) * (Number(settings.scale) || 1));
+    if (estimatedHeight > 32000 && settings.mode === "long") api.postMessage({ type: "notice", message: tr("longWarning") });
+    const result = await raster.toPng(cards[index], Number(settings.scale) || 1);
+    outputs.push({ name: core.exportFileName(fileName(documentState.path), now, settings.mode, index + 1), bytes: result.bytes, width: result.width, height: result.height });
+  }
+  return outputs;
+}
+
+async function exportAll(kind) {
+  const buttons = ["save", "save-pdf", "save-zip"].map((id) => $(`#${id}`));
+  buttons.forEach((button) => { button.disabled = true; });
   const mount = $("#card-mount");
   try {
-    mount.style.zoom = "1"; mount.style.transform = "none";
-    const cards = settings.mode === "paged" ? pages : [pages[0]];
-    const now = new Date(); const outputs = [];
-    for (let index = 0; index < cards.length; index += 1) {
-      mount.replaceChildren(cards[index]);
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const estimatedHeight = Math.ceil(Math.max(cards[index].scrollHeight, cards[index].offsetHeight) * (Number(settings.scale) || 1));
-      if (estimatedHeight > 32000 && settings.mode === "long") api.postMessage({ type: "notice", message: tr("longWarning") });
-      const result = await raster.toPng(cards[index], Number(settings.scale) || 1);
-      outputs.push({ name: core.exportFileName(fileName(documentState.path), now, settings.mode, index + 1), bytes: result.bytes });
+    const now = new Date();
+    const outputs = await buildOutputs(now);
+    if (kind === "zip") {
+      api.postMessage({ type: "save", files: [{ name: core.exportBundleName(fileName(documentState.path), now, "zip"), bytes: ShareCardBundle.pngsToZip(outputs) }] });
+    } else if (kind === "pdf") {
+      api.postMessage({ type: "save", files: [{ name: core.exportBundleName(fileName(documentState.path), now, "pdf"), bytes: await ShareCardBundle.pagesToPdf(outputs) }] });
+    } else {
+      api.postMessage({ type: "save", files: outputs.map(({ name, bytes }) => ({ name, bytes })) });
     }
-    api.postMessage({ type: "save", files: outputs });
   } catch (error) { showError(String(error?.message ?? error)); }
-  finally { button.disabled = false; mount.replaceChildren(pages[pageIndex]); applyZoom(); }
+  finally { buttons.forEach((button) => { button.disabled = false; }); mount.replaceChildren(pages[pageIndex]); applyZoom(); }
 }
 
 function showError(message) { $("#save").disabled = false; $("#save").title = message; }
@@ -284,6 +298,8 @@ $$('[data-control="zoom"] .tx-segment').forEach((node) => node.onclick = () => {
 $("#previous").onclick = () => { if (pageIndex) { pageIndex -= 1; render(); } }; $("#next").onclick = () => { if (pageIndex < pages.length - 1) { pageIndex += 1; render(); } };
 $("#reset").onclick = () => { settings = { ...factory }; renderControls(); render(); };
 $("#set-default").onclick = () => api.postMessage({ type: "set-defaults", settings });
-$("#save").onclick = save;
+$("#save").onclick = () => exportAll("png");
+$("#save-pdf").onclick = () => exportAll("pdf");
+$("#save-zip").onclick = () => exportAll("zip");
 window.addEventListener("resize", applyZoom);
 api.postMessage({ type: "ready" });

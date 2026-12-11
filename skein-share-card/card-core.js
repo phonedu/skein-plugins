@@ -103,6 +103,13 @@
     return `${safe}-${stamp}-${mode === "paged" ? `p${page}` : "long"}.png`;
   }
 
+  function exportBundleName(fileName, now, extension) {
+    const date = new Date(now);
+    const stamp = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}`;
+    const safe = baseName(fileName).replace(/[<>:"/\\|?*\x00-\x1f]+/g, "-").replace(/[. ]+$/g, "") || "card";
+    return `${safe}-${stamp}-cards.${extension}`;
+  }
+
   function templateSettings(id) {
     if (!TEMPLATES[id]) throw new Error(`Unknown template: ${id}`);
     return { ...TEMPLATES[id] };
@@ -180,5 +187,5 @@
     return pages.length ? pages : [[]];
   }
 
-  return { TEMPLATES, RATIO_SIZES, parseFrontMatter, prepareDocument, plainMarkdown, countWords, readingMinutes, localDate, sourceLabel, exportFileName, numberedName, templateSettings, fitScale, normalizeSettings, paginateBlocks, isOversizeGroup, baseName };
+  return { TEMPLATES, RATIO_SIZES, parseFrontMatter, prepareDocument, plainMarkdown, countWords, readingMinutes, localDate, sourceLabel, exportFileName, exportBundleName, numberedName, templateSettings, fitScale, normalizeSettings, paginateBlocks, isOversizeGroup, baseName };
 });

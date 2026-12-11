@@ -6,8 +6,8 @@ Turn the document in front into a shareable PNG card, a long image, or a set of 
 
 ## Install
 
-Download `Skein-share-card-1.8.0.textusplugin` from the
-[release](https://github.com/phonedu/skein-plugins/releases/tag/skein-share-card-v1.8.0)
+Download `Skein-share-card-1.9.0.textusplugin` from the
+[release](https://github.com/phonedu/skein-plugins/releases/tag/skein-share-card-v1.9.0)
 and use **Install from file…** in Textus's Extensions page. Needs Textus 1.4.11
 or newer; desktop only.
 
@@ -22,6 +22,8 @@ Move saved files with the file manager when another location is needed.
 
 **Paged output** splits by height by default; Layout › Pagination can split at every `##` heading instead. A line holding only `<!-- pagebreak -->` breaks the page wherever you put it.
 
+**Save PDF** writes the whole page set as one PDF (page images, so no selectable text); **Save ZIP** packs the same PNGs into one file. Both take their pages from the preview, so the count and order are exactly what you see. A transparent background is flattened onto white in the PDF.
+
 **File › Export › PNG card** writes one image of the whole note with the usual save dialog, using the settings saved with **Set as default**. **File › Export › SVG card** writes the same card as a vector file (pictures inlined, text and shapes vector). Both are a single file, so the paged set still comes from Save to library.
 
 
@@ -33,7 +35,7 @@ Front matter keys `title`, `author`, `date`, `source`, `source_url`, `book`, `av
 
 The rasterizer is implemented in `rasterize.js`: it clones the card, inlines computed styles, serializes it through an SVG `foreignObject`, draws that SVG into a canvas, and returns PNG bytes. It follows the same technique as `html-to-image`, but no third-party package or asset is bundled.
 
-When page resources change, update the plugin version and the matching `?v=1.8.0` values in `page.html` together.
+When page resources change, update the plugin version and the matching `?v=1.9.0` values in `page.html` together.
 
 ## Known limitations
 
