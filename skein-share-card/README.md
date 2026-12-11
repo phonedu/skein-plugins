@@ -6,8 +6,8 @@ Turn the document in front into a shareable PNG card, a long image, or a set of 
 
 ## Install
 
-Download `Skein-share-card-1.2.0.textusplugin` from the
-[release](https://github.com/phonedu/skein-plugins/releases/tag/skein-share-card-v1.2.0)
+Download `Skein-share-card-1.3.0.textusplugin` from the
+[release](https://github.com/phonedu/skein-plugins/releases/tag/skein-share-card-v1.3.0)
 and use **Install from file…** in Textus's Extensions page. Needs Textus 1.4.11
 or newer; desktop only.
 
@@ -19,13 +19,15 @@ Move saved files with the file manager when another location is needed.
 **File › Export › PNG card** writes one image of the whole note with the usual save dialog, using the settings saved with **Set as default**. It is a single file, so the paged set still comes from Save to library.
 
 
-Front matter keys `title`, `author`, `date`, `source`, `source_url`, `book`, `avatar`, and `logo` are recognized. Relative images, avatars, and logos must be inside the open folder.
+Front matter keys `title`, `author`, `date`, `source`, `source_url`, `book`, `avatar`, and `logo` are recognized.
+
+**Avatar**: Content › Avatar sets a picture once — pick any image in the open folder — and it is stored with the plugin, so every card after that uses it without touching the note. A note's own `avatar:` front matter still wins. Relative images, avatars, and logos must be inside the open folder.
 
 ## Implementation notes
 
 The rasterizer is implemented in `rasterize.js`: it clones the card, inlines computed styles, serializes it through an SVG `foreignObject`, draws that SVG into a canvas, and returns PNG bytes. It follows the same technique as `html-to-image`, but no third-party package or asset is bundled.
 
-When page resources change, update the plugin version and the matching `?v=1.2.0` values in `page.html` together.
+When page resources change, update the plugin version and the matching `?v=1.3.0` values in `page.html` together.
 
 ## Known limitations
 

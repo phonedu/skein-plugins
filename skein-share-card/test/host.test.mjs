@@ -123,3 +123,28 @@ test("export meta falls back to the file name and counts the body", () => {
   assert.ok(meta.words > 0);
   assert.equal(typeof meta.sourceLabel, "string");
 });
+
+test("keeps the profile avatar in plugin storage and hands it to the view", async () => {
+  const stored = new Map([["avatar", "data:image/jpeg;base64,AAAA"]]);
+  let provider;
+  const sent = [];
+  const plugin = loadPlugin(DIR, {
+    l10n: { t: (key) => key },
+    views: { registerWebview: (_id, value) => { provider = value; return { dispose() {} }; } },
+    ui: { notice: async () => {} },
+    files: { stat: async () => null, frontmatter: { get: async () => ({}) } },
+  });
+  const ctx = await plugin.activate();
+  ctx.storage.global.get = async (key) => stored.get(key);
+  ctx.storage.global.set = async (key, value) => stored.set(key, value);
+  const handlers = [];
+  const view = { onDidReceiveMessage: (fn) => handlers.push(fn), postMessage: async (message) => sent.push(message), setTitle: async () => {}, set html(_v) {} };
+  await provider.resolve(view, { state: { path: null, markdown: "x" } });
+  await handlers[0]({ type: "ready" });
+  assert.equal(sent.at(-1).avatar, "data:image/jpeg;base64,AAAA");
+  await handlers[0]({ type: "set-avatar", dataUrl: "data:image/jpeg;base64,BBBB" });
+  assert.equal(stored.get("avatar"), "data:image/jpeg;base64,BBBB");
+  assert.deepEqual(sent.at(-1), { type: "avatar-set", avatar: "data:image/jpeg;base64,BBBB" });
+  await handlers[0]({ type: "set-avatar", dataUrl: "" });
+  assert.equal(stored.get("avatar"), "");
+});

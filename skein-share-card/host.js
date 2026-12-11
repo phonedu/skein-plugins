@@ -7,6 +7,7 @@ const VIEW = "skein.share-card.preview";
 const DEFAULTS_KEY = "defaults";
 const CARD_DIR = "附件/卡片";
 const FORMAT_ID = "png";
+const AVATAR_KEY = "avatar";
 const t = (key, ...args) => textus.l10n.t(key, ...args);
 const factorySettings = () => ({
   ...core.templateSettings("memo"), mode: "paged", scale: 1, customWidth: 1080, customHeight: 1080, sourceMode: "document", watermark: "",
@@ -96,6 +97,11 @@ async function renderCardPng(input, ctx) {
   const file = path ? await textus.files.stat(path).catch(() => null) : null;
   const meta = exportMeta(parsed, settings, path, file?.modifiedMs ? core.localDate(file.modifiedMs) : "");
   const assets = await readExportAssets(path, parsed);
+  const profileAvatar = String((await ctx.storage.global.get(AVATAR_KEY)) || "");
+  if (profileAvatar && (!meta.avatar || !assets[meta.avatar])) {
+    meta.avatar = "__profile";
+    assets.__profile = profileAvatar;
+  }
   const style = document.createElement("style");
   style.textContent = await ctx.plugin.readText("page.css");
   const stage = document.createElement("div");
@@ -104,7 +110,7 @@ async function renderCardPng(input, ctx) {
   // preview inherits, so the card keeps its paper, accent and font stacks.
   const tokens = {
     "--doc-bg": "#fbf8f2", "--doc-text": "#241f19", "--doc-accent": "#b0531f",
-    "--ui-accent": "#3467d2", "--ui-danger": "#be364b",
+    "--ui-accent": "#3467d2", "--ui-danger": "#be364b", "--shape-pill": "999px",
     "--font-sans": "Inter, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
     "--font-cjk-serif": "\"Songti SC\", \"Noto Serif CJK SC\", SimSun, serif",
     "--font-mono": "\"Cascadia Mono\", Consolas, \"Noto Sans Mono\", monospace",
@@ -163,7 +169,7 @@ exports.activate = function (ctx) {
       view.onDidReceiveMessage(async (message) => {
         try {
           if (message?.type === "ready") {
-            await view.postMessage({ type: "init", state, defaults: safeSettings(await ctx.storage.global.get(DEFAULTS_KEY)), factory: factorySettings() });
+            await view.postMessage({ type: "init", state, avatar: String((await ctx.storage.global.get(AVATAR_KEY)) || ""), defaults: safeSettings(await ctx.storage.global.get(DEFAULTS_KEY)), factory: factorySettings() });
           } else if (message?.type === "set-defaults") {
             await ctx.storage.global.set(DEFAULTS_KEY, safeSettings(message.settings));
             await view.postMessage({ type: "defaults-set" });
@@ -171,6 +177,21 @@ exports.activate = function (ctx) {
             const path = relativeAsset(state.path, message.path);
             const bytes = path ? await textus.files.read(path).catch(() => null) : null;
             await view.postMessage({ type: "asset", requestId: message.requestId, path: message.path, ...(bytes ? { bytes, mime: mimeOf(path) } : { error: true }) });
+          } else if (message?.type === "pick-avatar") {
+            const dir = state.path ? textus.path.dirname(state.path) : "";
+            const entries = dir ? await textus.files.list(dir).catch(() => []) : [];
+            const images = entries.filter((entry) => !entry.folder && /\.(?:png|jpe?g|webp|gif)$/i.test(entry.name)).map((entry) => entry.name);
+            if (!images.length) return textus.ui.notice(t("avatarNone"));
+            const picked = await textus.ui.pick(images, { placeholder: t("avatarPick") });
+            if (!picked) return;
+            const target = textus.path.normalize(textus.path.join(dir, String(picked)));
+            const bytes = await textus.files.read(target).catch(() => null);
+            if (!bytes) return textus.ui.notice(t("avatarReadFailed"));
+            await view.postMessage({ type: "avatar-file", path: String(picked), bytes, mime: mimeOf(target) });
+          } else if (message?.type === "set-avatar") {
+            const avatar = String(message.dataUrl || "");
+            await ctx.storage.global.set(AVATAR_KEY, avatar);
+            await view.postMessage({ type: "avatar-set", avatar });
           } else if (message?.type === "notice") {
             await textus.ui.notice(String(message.message || ""));
           } else if (message?.type === "save") {

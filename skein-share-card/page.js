@@ -19,6 +19,7 @@ let factory = {};
 let settings = {};
 let parsed = { meta: {}, body: "" };
 let assets = {};
+let profileAvatar = "";
 let pages = [];
 let pageIndex = 0;
 let section = "style";
@@ -65,12 +66,33 @@ async function loadAssets(version) {
 }
 
 function cardInput(page) {
+  const meta = metaFor(page);
+  const pictures = { ...assets };
+  if ((!meta.avatar || !pictures[meta.avatar]) && profileAvatar) {
+    meta.avatar = "__profile";
+    pictures.__profile = profileAvatar;
+  }
   return {
-    markdown: parsed.body, meta: metaFor(page), assets,
+    markdown: parsed.body, meta, assets: pictures,
     settings: { ...settings, ratio: settings.mode === "paged" && settings.ratio === "auto" ? "1:1" : settings.ratio },
     labels: { words: tr("words", "{0}"), minutes: tr("minutes", "{0}"), excerpt: tr("excerpt"), logo: tr("logo") },
   };
 }
+
+const avatarSource = () => profileAvatar || (parsed.meta.avatar ? assets[parsed.meta.avatar] : "") || "";
+const shrinkAvatar = (dataUrl) => new Promise((resolve) => {
+  const image = new Image();
+  image.onload = () => {
+    const scale = Math.min(1, 256 / Math.max(image.width || 1, image.height || 1));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round((image.width || 1) * scale));
+    canvas.height = Math.max(1, Math.round((image.height || 1) * scale));
+    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    resolve(canvas.toDataURL("image/jpeg", 0.86));
+  };
+  image.onerror = () => resolve("");
+  image.src = dataUrl;
+});
 
 function decorateCard(card) {
   card.classList.add(`border-${settings.border}`, `font-${settings.font}`, `bg-${settings.background}`, `accent-${settings.accent}`, `paper-${settings.paper}`, `title-rule-${settings.titleRule}`, `output-${settings.mode}`);
@@ -136,9 +158,18 @@ function styleControls() {
   return `<div class="control-group"><span class="control-label">${tr("templates")}</span><div class="template-row">${[["memo","memo"],["ruled","ruled"],["bulletin","bulletin"],["magazine","magazine"],["warm","warm"],["grid","grid"]].map(([id,key]) => `<button class="tx-card template-card" data-template="${id}" aria-selected="${settings.template === id}"><span class="template-mini template-${id}"><i></i><i></i><i></i></span><span>${tr(key)}</span></button>`).join("")}</div></div>`;
 }
 
+function avatarControls() {
+  const source = avatarSource();
+  const initial = Array.from(String(parsed.meta.author || "").trim())[0] || "";
+  const preview = source ? `<img src="${renderer.escapeHtml(source)}" alt="">` : `<span>${renderer.escapeHtml(initial)}</span>`;
+  const note = parsed.meta.avatar && assets[parsed.meta.avatar] ? `<button class="tx-chip" data-avatar="note">${tr("avatarUseNote")}</button>` : "";
+  const clear = profileAvatar ? `<button class="tx-chip" data-avatar="clear">${tr("avatarClear")}</button>` : "";
+  return `<div class="control-group"><span class="control-label">${tr("avatar")}</span><div class="avatar-row"><span class="avatar-preview">${preview}</span><button class="tx-chip" data-avatar="pick">${tr("avatarPick")}</button>${note}${clear}</div></div>`;
+}
+
 function contentControls() {
   const toggles = [["showTitle","title"],["showAuthor","author"],["showAvatar","avatar"],["showDate","date"],["showWords","wordCount"],["showReading","reading"],["showSource","source"],["showLogo","logo"],["showQuote","quote"],["showPage","pageNumber"]];
-  return `<div class="switch-grid">${toggles.map(([key,label]) => `<label class="switch-row" title="${key === "showLogo" && !parsed.meta.logo ? tr("logoUnavailable") : ""}"><span>${tr(label)}</span><input class="tx-switch" role="switch" type="checkbox" data-toggle="${key}" ${settings[key] ? "checked" : ""} ${key === "showLogo" && !parsed.meta.logo ? "disabled" : ""}></label>`).join("")}</div><label class="control-group"><span class="control-label">${tr("watermark")}</span><input class="tx-input" data-text="watermark" value="${renderer.escapeHtml(settings.watermark || "")}" placeholder="${tr("watermarkHint")}"></label>${chipGroup("sourceStyle","sourceMode",[["document","sourceDocument"],["book","sourceBook"]])}`;
+  return avatarControls() + `<div class="switch-grid">${toggles.map(([key,label]) => `<label class="switch-row" title="${key === "showLogo" && !parsed.meta.logo ? tr("logoUnavailable") : ""}"><span>${tr(label)}</span><input class="tx-switch" role="switch" type="checkbox" data-toggle="${key}" ${settings[key] ? "checked" : ""} ${key === "showLogo" && !parsed.meta.logo ? "disabled" : ""}></label>`).join("")}</div><label class="control-group"><span class="control-label">${tr("watermark")}</span><input class="tx-input" data-text="watermark" value="${renderer.escapeHtml(settings.watermark || "")}" placeholder="${tr("watermarkHint")}"></label>${chipGroup("sourceStyle","sourceMode",[["document","sourceDocument"],["book","sourceBook"]])}`;
 }
 
 function layoutControls() {
@@ -160,6 +191,13 @@ function renderControls() {
   $$('[data-template]').forEach((node) => node.onclick = () => setSetting("template", node.dataset.template, true));
   $$('[data-choice]').forEach((group) => $$('[data-value]', group).forEach((node) => node.onclick = () => setSetting(group.dataset.choice, /^\d+$/.test(node.dataset.value) ? Number(node.dataset.value) : node.dataset.value, group.dataset.choice === "ratio")));
   $$('[data-toggle]').forEach((node) => node.onchange = () => setSetting(node.dataset.toggle, node.checked));
+  $$('[data-avatar]').forEach((node) => node.onclick = async () => {
+    if (node.dataset.avatar === "pick") return api.postMessage({ type: "pick-avatar" });
+    if (node.dataset.avatar === "clear") return api.postMessage({ type: "set-avatar", dataUrl: "" });
+    const source = parsed.meta.avatar ? assets[parsed.meta.avatar] : "";
+    const shrunk = source ? await shrinkAvatar(source) : "";
+    if (shrunk) api.postMessage({ type: "set-avatar", dataUrl: shrunk });
+  });
   $$('[data-range]').forEach((node) => node.oninput = () => setSetting(node.dataset.range, Number(node.value)));
   $$('[data-text]').forEach((node) => node.oninput = () => setSetting(node.dataset.text, node.value));
   $$('[data-number]').forEach((node) => node.oninput = () => setSetting(node.dataset.number, Math.min(2400, Math.max(600, Number(node.value) || 600))));
@@ -207,15 +245,22 @@ async function save() {
 
 function showError(message) { $("#save").disabled = false; $("#save").title = message; }
 
-api.onMessage((message) => {
+api.onMessage(async (message) => {
   if (message.type === "init") {
-    documentState = message.state; factory = message.factory;
+    documentState = message.state; factory = message.factory; profileAvatar = String(message.avatar || "");
     const saved = api.getState() || {}; settings = core.normalizeSettings(saved.settings, message.defaults);
     section = saved.section || "style"; zoom = saved.zoom || "fit"; pageIndex = saved.pageIndex || 0;
     parsed = core.prepareDocument(documentState.markdown, documentState.meta); $("#document-name").textContent = fileName(documentState.path);
     renderControls(); render(); const version = ++renderVersion; void loadAssets(version);
   } else if (message.type === "asset") {
     const resolve = pendingAssets.get(message.requestId); if (resolve) { pendingAssets.delete(message.requestId); resolve(message.bytes ? `data:${message.mime};base64,${bytesToBase64(message.bytes)}` : null); }
+  } else if (message.type === "avatar-file") {
+    const dataUrl = message.bytes ? `data:${message.mime};base64,${bytesToBase64(message.bytes)}` : "";
+    const shrunk = dataUrl ? await shrinkAvatar(dataUrl) : "";
+    if (shrunk) api.postMessage({ type: "set-avatar", dataUrl: shrunk });
+  } else if (message.type === "avatar-set") {
+    profileAvatar = String(message.avatar || "");
+    renderControls(); render();
   } else if (message.type === "saved") $("#save").disabled = false;
   else if (message.type === "error") showError(message.message);
 });

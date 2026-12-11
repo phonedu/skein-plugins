@@ -1,7 +1,7 @@
 {
   "id": "skein.share-card",
   "name": "%name%",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "skein",
   "description": "%description%",
   "license": "MIT",
@@ -153,7 +153,12 @@
       "titleRule": "Title rule",
       "ruleThin": "Thin",
       "ruleDouble": "Double",
-      "ruleThick": "Thick"
+      "ruleThick": "Thick",
+      "avatarNone": "No pictures in this folder",
+      "avatarReadFailed": "Could not read that picture",
+      "avatarPick": "Choose picture…",
+      "avatarClear": "Remove avatar",
+      "avatarUseNote": "Use this note's picture"
     },
     "zh": {
       "name": "分享卡片",
@@ -262,7 +267,12 @@
       "titleRule": "标题分隔线",
       "ruleThin": "细线",
       "ruleDouble": "双线",
-      "ruleThick": "粗线"
+      "ruleThick": "粗线",
+      "avatarNone": "这个文件夹里没有图片",
+      "avatarReadFailed": "读不到这张图片",
+      "avatarPick": "选择图片…",
+      "avatarClear": "移除头像",
+      "avatarUseNote": "用本文档的头像"
     },
     "zh-Hant": {
       "name": "分享卡片",
@@ -371,7 +381,12 @@
       "titleRule": "標題分隔線",
       "ruleThin": "細線",
       "ruleDouble": "雙線",
-      "ruleThick": "粗線"
+      "ruleThick": "粗線",
+      "avatarNone": "這個資料夾裡沒有圖片",
+      "avatarReadFailed": "讀不到這張圖片",
+      "avatarPick": "選擇圖片…",
+      "avatarClear": "移除頭像",
+      "avatarUseNote": "用本文件的頭像"
     },
     "ja": {
       "name": "共有カード",
@@ -480,7 +495,12 @@
       "titleRule": "見出し罫",
       "ruleThin": "細線",
       "ruleDouble": "二重線",
-      "ruleThick": "太線"
+      "ruleThick": "太線",
+      "avatarNone": "このフォルダーに画像がありません",
+      "avatarReadFailed": "画像を読み込めません",
+      "avatarPick": "画像を選択…",
+      "avatarClear": "アバターを削除",
+      "avatarUseNote": "この文書の画像を使う"
     },
     "ko": {
       "name": "공유 카드",
@@ -589,7 +609,12 @@
       "titleRule": "제목 구분선",
       "ruleThin": "가는선",
       "ruleDouble": "이중선",
-      "ruleThick": "굵은선"
+      "ruleThick": "굵은선",
+      "avatarNone": "이 폴더에 사진이 없습니다",
+      "avatarReadFailed": "사진을 읽을 수 없습니다",
+      "avatarPick": "사진 선택…",
+      "avatarClear": "아바타 제거",
+      "avatarUseNote": "이 문서의 사진 사용"
     },
     "es": {
       "name": "Tarjeta para compartir",
@@ -698,7 +723,12 @@
       "titleRule": "Línea del título",
       "ruleThin": "Fina",
       "ruleDouble": "Doble",
-      "ruleThick": "Gruesa"
+      "ruleThick": "Gruesa",
+      "avatarNone": "No hay imágenes en esta carpeta",
+      "avatarReadFailed": "No se pudo leer esa imagen",
+      "avatarPick": "Elegir imagen…",
+      "avatarClear": "Quitar avatar",
+      "avatarUseNote": "Usar la imagen de esta nota"
     },
     "fr": {
       "name": "Carte à partager",
@@ -807,7 +837,12 @@
       "titleRule": "Trait du titre",
       "ruleThin": "Fin",
       "ruleDouble": "Double",
-      "ruleThick": "Épais"
+      "ruleThick": "Épais",
+      "avatarNone": "Aucune image dans ce dossier",
+      "avatarReadFailed": "Impossible de lire cette image",
+      "avatarPick": "Choisir une image…",
+      "avatarClear": "Retirer l'avatar",
+      "avatarUseNote": "Utiliser l'image de cette note"
     },
     "de": {
       "name": "Teilbare Karte",
@@ -916,7 +951,12 @@
       "titleRule": "Titel-Linie",
       "ruleThin": "Dünn",
       "ruleDouble": "Doppelt",
-      "ruleThick": "Dick"
+      "ruleThick": "Dick",
+      "avatarNone": "Keine Bilder in diesem Ordner",
+      "avatarReadFailed": "Bild konnte nicht gelesen werden",
+      "avatarPick": "Bild wählen…",
+      "avatarClear": "Avatar entfernen",
+      "avatarUseNote": "Bild dieser Notiz verwenden"
     },
     "ru": {
       "name": "Карточка для публикации",
@@ -1025,7 +1065,12 @@
       "titleRule": "Линия заголовка",
       "ruleThin": "Тонкая",
       "ruleDouble": "Двойная",
-      "ruleThick": "Толстая"
+      "ruleThick": "Толстая",
+      "avatarNone": "В этой папке нет изображений",
+      "avatarReadFailed": "Не удалось прочитать изображение",
+      "avatarPick": "Выбрать изображение…",
+      "avatarClear": "Убрать аватар",
+      "avatarUseNote": "Использовать изображение заметки"
     },
     "pt": {
       "name": "Cartão para partilhar",
@@ -1134,7 +1179,12 @@
       "titleRule": "Linha do título",
       "ruleThin": "Fina",
       "ruleDouble": "Dupla",
-      "ruleThick": "Grossa"
+      "ruleThick": "Grossa",
+      "avatarNone": "Sem imagens nesta pasta",
+      "avatarReadFailed": "Não foi possível ler a imagem",
+      "avatarPick": "Escolher imagem…",
+      "avatarClear": "Remover avatar",
+      "avatarUseNote": "Usar a imagem desta nota"
     }
   },
   "activationEvents": [
