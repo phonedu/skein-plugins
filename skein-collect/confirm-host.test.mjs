@@ -1060,7 +1060,12 @@ test("detail: a card asked for with no page wins over the tab's old state", asyn
 // D1f: the monthly review, its record and the backfill
 // ---------------------------------------------------------------
 
-test("review: the page gets the report, the record is written, a use is backfilled", async () => {
+test("review: the page gets the report, the record is written, a use is backfilled", async (t) => {
+  // The fixtures are written for November 2026; pin the clock so the month
+  // the review reports does not follow the calendar.
+  const realNow = Date.now;
+  Date.now = () => Date.parse("2026-11-20T02:00:00Z");
+  t.after(() => { Date.now = realNow; });
   const h = harness({
     forms: [
       { at: "2026-11-10", context: "手动复用", result: "better" },
