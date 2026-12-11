@@ -30,13 +30,14 @@ each row's status, date and id; a card opens into its own page.
 Turns the open note into a shareable PNG card, 1080 px wide: memo, ruled
 notebook or dark bulletin, with ratio presets from 1:1 to 16:9 (plus custom
 sizes) and 1x or 2x output. **Save to library** writes the card under
-`附件/卡片/`; the preview's zoom never changes the exported size.
+`附件/卡片/`; **File › Export › PNG card** writes one image straight from the
+document. The preview's zoom never changes the exported size.
 
 | Memo | Dark bulletin |
 | --- | --- |
 | ![Memo template](docs/screenshots/share-card-memo.jpg) | ![Dark bulletin template](docs/screenshots/share-card-bulletin.jpg) |
 
-- Release: [skein.share-card 1.0.4](https://github.com/phonedu/skein-plugins/releases/tag/skein-share-card-v1.0.4)
-- Package: `Skein-share-card-1.0.4.textusplugin`
-- Requires Textus 1.4.4+; desktop only
+- Release: [skein.share-card 1.1.0](https://github.com/phonedu/skein-plugins/releases/tag/skein-share-card-v1.1.0)
+- Package: `Skein-share-card-1.1.0.textusplugin`
+- Requires Textus 1.4.11+; desktop only
 - Read more: [skein-share-card/README.md](skein-share-card/README.md)

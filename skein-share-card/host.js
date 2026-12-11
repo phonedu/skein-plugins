@@ -1,9 +1,12 @@
 "use strict";
 
 const core = exports.ShareCardCore;
+const renderer = exports.ShareCardRenderer;
+const raster = exports.ShareCardRaster;
 const VIEW = "skein.share-card.preview";
 const DEFAULTS_KEY = "defaults";
 const CARD_DIR = "附件/卡片";
+const FORMAT_ID = "png";
 const t = (key, ...args) => textus.l10n.t(key, ...args);
 const factorySettings = () => ({
   ...core.templateSettings("memo"), mode: "paged", scale: 1, customWidth: 1080, customHeight: 1080, sourceMode: "document", watermark: "",
@@ -40,6 +43,93 @@ async function freeOutputPath(name) {
   return candidate;
 }
 
+/** File › Export renders one image of the whole note: the host frame's page is
+ *  the only place the format runs, and a format returns a single file, so the
+ *  paged set stays in the preview's Save to library. */
+function exportSettings(stored) {
+  return { ...safeSettings(stored), mode: "long" };
+}
+
+function assetPathsOf(parsed) {
+  const set = new Set();
+  parsed.body.replace(/!\[[^\]]*\]\(([^)\s]+)(?:\s+".*?")?\)/g, (_, path) => void set.add(path));
+  for (const key of ["avatar", "logo"]) if (parsed.meta[key]) set.add(parsed.meta[key]);
+  return [...set].filter((path) => !/^(?:data:|https?:)/i.test(path));
+}
+
+const base64 = (bytes) => {
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let binary = "";
+  for (let offset = 0; offset < view.length; offset += 0x8000) binary += String.fromCharCode(...view.slice(offset, offset + 0x8000));
+  return btoa(binary);
+};
+
+async function readExportAssets(documentPath, parsed) {
+  const assets = {};
+  await Promise.all(assetPathsOf(parsed).map(async (path) => {
+    const target = relativeAsset(documentPath, path);
+    const bytes = target ? await textus.files.read(target).catch(() => null) : null;
+    if (bytes && bytes.length) assets[path] = `data:${mimeOf(target)};base64,${base64(bytes)}`;
+  }));
+  return assets;
+}
+
+function exportMeta(parsed, settings, documentPath, mtime) {
+  const words = core.countWords(parsed.body);
+  const meta = {
+    ...parsed.meta,
+    date: parsed.meta.date || mtime || "",
+    fileName: String(documentPath || "").replace(/^.*[\\/]/, ""),
+    title: parsed.meta.title || core.baseName(documentPath) || t("untitled"),
+    words,
+    minutes: core.readingMinutes(words),
+  };
+  meta.sourceLabel = core.sourceLabel(settings.sourceMode, meta);
+  return meta;
+}
+
+async function renderCardPng(input, ctx) {
+  const markdown = String(input?.markdown ?? "");
+  const path = input?.path ?? null;
+  const settings = exportSettings(await ctx.storage.global.get(DEFAULTS_KEY));
+  const parsed = core.prepareDocument(markdown, path ? await textus.files.frontmatter.get(path).catch(() => ({})) : {});
+  const file = path ? await textus.files.stat(path).catch(() => null) : null;
+  const meta = exportMeta(parsed, settings, path, file?.modifiedMs ? core.localDate(file.modifiedMs) : "");
+  const assets = await readExportAssets(path, parsed);
+  const style = document.createElement("style");
+  style.textContent = await ctx.plugin.readText("page.css");
+  const stage = document.createElement("div");
+  stage.style.cssText = "position:fixed;left:-12000px;top:0;width:1080px;";
+  // The host frame carries no app tokens; these mirror the Slate defaults the
+  // preview inherits, so the card keeps its paper, accent and font stacks.
+  const tokens = {
+    "--doc-bg": "#fbf8f2", "--doc-text": "#241f19", "--doc-accent": "#b0531f",
+    "--ui-accent": "#3467d2", "--ui-danger": "#be364b",
+    "--font-sans": "Inter, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+    "--font-cjk-serif": "\"Songti SC\", \"Noto Serif CJK SC\", SimSun, serif",
+    "--font-mono": "\"Cascadia Mono\", Consolas, \"Noto Sans Mono\", monospace",
+  };
+  for (const [name, value] of Object.entries(tokens)) stage.style.setProperty(name, value);
+  document.head.append(style);
+  document.body.append(stage);
+  try {
+    const card = renderer.renderCard(document, {
+      markdown: parsed.body, meta, assets, settings,
+      labels: { words: t("words", "{0}"), minutes: t("minutes", "{0}"), excerpt: t("excerpt"), logo: t("logo") },
+    });
+    card.classList.add(`border-${settings.border}`, `font-${settings.font}`, `bg-${settings.background}`, `accent-${settings.accent}`, `output-${settings.mode}`);
+    stage.append(card);
+    // A fresh <img> has no intrinsic size until decoded, and the clone copies
+    // computed width/height, so an undecoded picture would export at 0×0.
+    await Promise.all([...card.querySelectorAll("img")].map((image) => image.decode().catch(() => {})));
+    const result = await raster.toPng(card, Number(settings.scale) || 1);
+    return result.bytes;
+  } finally {
+    stage.remove();
+    style.remove();
+  }
+}
+
 exports.activate = function (ctx) {
   ctx.subscriptions.push(
     textus.commands.register("skein.share-card.open", async () => {
@@ -49,6 +139,19 @@ exports.activate = function (ctx) {
       await textus.layout.openView(VIEW, { title: t("name"), state: { path, markdown } });
     }),
   );
+
+  // Older hosts have no export API and the plugin test harness rejects
+  // namespaces it does not model, so look the method up defensively: without
+  // it the preview still works.
+  let registerFormat = null;
+  try { registerFormat = textus.export.registerFormat; } catch { registerFormat = null; }
+  if (typeof registerFormat === "function") {
+    ctx.subscriptions.push(registerFormat.call(textus.export, FORMAT_ID, {
+      label: t("exportCard"),
+      extension: "png",
+      export: (doc) => renderCardPng(doc, ctx),
+    }));
+  }
 
   ctx.subscriptions.push(textus.views.registerWebview(VIEW, {
     async resolve(view, context) {
@@ -93,4 +196,4 @@ exports.activate = function (ctx) {
 
 };
 
-Object.assign(exports, { factorySettings, safeSettings, relativeAsset, toBytes });
+Object.assign(exports, { factorySettings, safeSettings, relativeAsset, toBytes, exportSettings, exportMeta, assetPathsOf, renderCardPng });

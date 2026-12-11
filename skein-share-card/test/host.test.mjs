@@ -93,3 +93,33 @@ test("notice messages are forwarded to the host UI", async () => {
   await handler({ type: "notice", message: "Long image warning" });
   assert.deepEqual(notices, ["Long image warning"]);
 });
+
+test("registers one PNG export format that renders the whole note from the saved defaults", async () => {
+  const formats = [];
+  const stored = new Map([["defaults", { template: "ruled", mode: "paged", scale: 2 }]]);
+  const plugin = loadPlugin(DIR, {
+    l10n: { t: (key) => key },
+    export: { registerFormat: (id, format) => { formats.push([id, format]); return { dispose() {} }; } },
+  });
+  const ctx = await plugin.activate();
+  ctx.storage.global.get = async (key) => stored.get(key);
+  assert.equal(formats.length, 1);
+  const [id, format] = formats[0];
+  assert.equal(id, "png");
+  assert.equal(format.extension, "png");
+  assert.equal(typeof format.export, "function");
+  const settings = plugin.exports.exportSettings(stored.get("defaults"));
+  assert.equal(settings.mode, "long");
+  assert.equal(settings.template, "ruled");
+  assert.equal(settings.scale, 2);
+});
+
+test("export meta falls back to the file name and counts the body", () => {
+  const plugin = loadPlugin(DIR, { l10n: { t: (key) => key } });
+  const parsed = plugin.exports.ShareCardCore.prepareDocument("正文第一段，写了几句话。\n");
+  const meta = plugin.exports.exportMeta(parsed, { sourceMode: "document" }, "notes/未命名.md", "2026-12-11");
+  assert.equal(meta.title, "未命名");
+  assert.equal(meta.date, "2026-12-11");
+  assert.ok(meta.words > 0);
+  assert.equal(typeof meta.sourceLabel, "string");
+});

@@ -1,19 +1,21 @@
 {
   "id": "skein.share-card",
   "name": "%name%",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "publisher": "skein",
   "description": "%description%",
   "license": "MIT",
   "icon": "icon.svg",
   "engines": {
-    "textus": ">=1.4.4"
+    "textus": ">=1.4.11"
   },
   "platforms": [
     "desktop"
   ],
   "main": [
     "card-core.js",
+    "render-card.js",
+    "rasterize.js",
     "host.js"
   ],
   "permissions": [
@@ -48,6 +50,7 @@
       "name": "Share Card",
       "description": "Turn the current note into a shareable PNG card or long image.",
       "open": "Share Card",
+      "exportCard": "PNG card",
       "saved": "Saved to {0}",
       "saveFailed": "Could not save: {0}",
       "noDocument": "Open a document first.",
@@ -138,12 +141,16 @@
       "letterSpacing": "Letter spacing",
       "paragraphSpacing": "Paragraph spacing",
       "longWarning": "The image height exceeds 32000px. Saving will continue; paged output is recommended.",
-      "width": "Width", "height": "Height", "custom": "Custom", "nonNative": "exceeds native platform limit"
+      "width": "Width",
+      "height": "Height",
+      "custom": "Custom",
+      "nonNative": "exceeds native platform limit"
     },
     "zh": {
       "name": "分享卡片",
       "description": "将当前笔记导出为可分享的 PNG 卡片或长图。",
       "open": "分享卡片",
+      "exportCard": "PNG 卡片",
       "saved": "已保存到 {0}",
       "saveFailed": "保存失败：{0}",
       "noDocument": "请先打开文档。",
@@ -234,12 +241,16 @@
       "letterSpacing": "字距",
       "paragraphSpacing": "段距",
       "longWarning": "图片高度超过 32000px，将继续保存；建议改用分页。",
-      "width": "宽度", "height": "高度", "custom": "自定义", "nonNative": "超平台上限（非原生）"
+      "width": "宽度",
+      "height": "高度",
+      "custom": "自定义",
+      "nonNative": "超平台上限（非原生）"
     },
     "zh-Hant": {
       "name": "分享卡片",
       "description": "將目前筆記匯出為可分享的 PNG 卡片或長圖。",
       "open": "分享卡片",
+      "exportCard": "PNG 卡片",
       "saved": "已儲存到 {0}",
       "saveFailed": "儲存失敗：{0}",
       "noDocument": "請先開啟文件。",
@@ -330,12 +341,16 @@
       "letterSpacing": "字距",
       "paragraphSpacing": "段距",
       "longWarning": "圖片高度超過 32000px，將繼續儲存；建議改用分頁。",
-      "width": "寬度", "height": "高度", "custom": "自訂", "nonNative": "超過平台上限（非原生）"
+      "width": "寬度",
+      "height": "高度",
+      "custom": "自訂",
+      "nonNative": "超過平台上限（非原生）"
     },
     "ja": {
       "name": "共有カード",
       "description": "現在のノートを共有用 PNG カードまたは長い画像にします。",
       "open": "共有カード",
+      "exportCard": "PNGカード",
       "saved": "{0} に保存しました",
       "saveFailed": "保存できませんでした: {0}",
       "noDocument": "先に文書を開いてください。",
@@ -426,12 +441,16 @@
       "letterSpacing": "字間",
       "paragraphSpacing": "段落間隔",
       "longWarning": "画像の高さが 32000px を超えています。保存を続行します。ページ分割を推奨します。",
-      "width": "幅", "height": "高さ", "custom": "カスタム", "nonNative": "プラットフォーム上限超過"
+      "width": "幅",
+      "height": "高さ",
+      "custom": "カスタム",
+      "nonNative": "プラットフォーム上限超過"
     },
     "ko": {
       "name": "공유 카드",
       "description": "현재 노트를 공유 가능한 PNG 카드 또는 긴 이미지로 만듭니다.",
       "open": "공유 카드",
+      "exportCard": "PNG 카드",
       "saved": "{0}에 저장됨",
       "saveFailed": "저장 실패: {0}",
       "noDocument": "먼저 문서를 여세요.",
@@ -522,12 +541,16 @@
       "letterSpacing": "자간",
       "paragraphSpacing": "문단 간격",
       "longWarning": "이미지 높이가 32000px를 넘습니다. 저장을 계속하며, 페이지 출력을 권장합니다.",
-      "width": "너비", "height": "높이", "custom": "사용자 지정", "nonNative": "플랫폼 기본 한도 초과"
+      "width": "너비",
+      "height": "높이",
+      "custom": "사용자 지정",
+      "nonNative": "플랫폼 기본 한도 초과"
     },
     "es": {
       "name": "Tarjeta para compartir",
       "description": "Convierte la nota actual en una tarjeta PNG o imagen larga.",
       "open": "Tarjeta para compartir",
+      "exportCard": "Tarjeta PNG",
       "saved": "Guardado en {0}",
       "saveFailed": "No se pudo guardar: {0}",
       "noDocument": "Abre un documento primero.",
@@ -618,12 +641,16 @@
       "letterSpacing": "Espaciado de letras",
       "paragraphSpacing": "Espaciado de párrafos",
       "longWarning": "La imagen supera los 32000 px de alto. Se seguirá guardando; se recomienda paginar.",
-      "width": "Ancho", "height": "Alto", "custom": "Personalizado", "nonNative": "supera el límite nativo"
+      "width": "Ancho",
+      "height": "Alto",
+      "custom": "Personalizado",
+      "nonNative": "supera el límite nativo"
     },
     "fr": {
       "name": "Carte à partager",
       "description": "Transforme la note actuelle en carte PNG ou image longue.",
       "open": "Carte à partager",
+      "exportCard": "Carte PNG",
       "saved": "Enregistré dans {0}",
       "saveFailed": "Échec de l’enregistrement : {0}",
       "noDocument": "Ouvrez d’abord un document.",
@@ -714,12 +741,16 @@
       "letterSpacing": "Espacement des lettres",
       "paragraphSpacing": "Espacement des paragraphes",
       "longWarning": "L’image dépasse 32000 px de haut. L’enregistrement continue ; la sortie paginée est recommandée.",
-      "width": "Largeur", "height": "Hauteur", "custom": "Personnalisé", "nonNative": "dépasse la limite native"
+      "width": "Largeur",
+      "height": "Hauteur",
+      "custom": "Personnalisé",
+      "nonNative": "dépasse la limite native"
     },
     "de": {
       "name": "Teilbare Karte",
       "description": "Wandelt die aktuelle Notiz in eine PNG-Karte oder ein langes Bild um.",
       "open": "Teilbare Karte",
+      "exportCard": "PNG-Karte",
       "saved": "In {0} gespeichert",
       "saveFailed": "Speichern fehlgeschlagen: {0}",
       "noDocument": "Öffnen Sie zuerst ein Dokument.",
@@ -810,12 +841,16 @@
       "letterSpacing": "Zeichenabstand",
       "paragraphSpacing": "Absatzabstand",
       "longWarning": "Das Bild ist höher als 32000 px. Das Speichern wird fortgesetzt; Seitenausgabe wird empfohlen.",
-      "width": "Breite", "height": "Höhe", "custom": "Benutzerdefiniert", "nonNative": "überschreitet das native Limit"
+      "width": "Breite",
+      "height": "Höhe",
+      "custom": "Benutzerdefiniert",
+      "nonNative": "überschreitet das native Limit"
     },
     "ru": {
       "name": "Карточка для публикации",
       "description": "Преобразует текущую заметку в PNG-карточку или длинное изображение.",
       "open": "Карточка для публикации",
+      "exportCard": "PNG-карточка",
       "saved": "Сохранено в {0}",
       "saveFailed": "Не удалось сохранить: {0}",
       "noDocument": "Сначала откройте документ.",
@@ -906,12 +941,16 @@
       "letterSpacing": "Межбуквенный интервал",
       "paragraphSpacing": "Интервал абзацев",
       "longWarning": "Высота изображения превышает 32000 пикселей. Сохранение продолжится; рекомендуется разбивка на страницы.",
-      "width": "Ширина", "height": "Высота", "custom": "Свой размер", "nonNative": "превышает нативный лимит"
+      "width": "Ширина",
+      "height": "Высота",
+      "custom": "Свой размер",
+      "nonNative": "превышает нативный лимит"
     },
     "pt": {
       "name": "Cartão para partilhar",
       "description": "Transforma a nota atual num cartão PNG ou imagem longa.",
       "open": "Cartão para partilhar",
+      "exportCard": "Cartão PNG",
       "saved": "Guardado em {0}",
       "saveFailed": "Não foi possível guardar: {0}",
       "noDocument": "Abra primeiro um documento.",
@@ -1002,7 +1041,13 @@
       "letterSpacing": "Espaçamento das letras",
       "paragraphSpacing": "Espaçamento dos parágrafos",
       "longWarning": "A imagem excede 32000 px de altura. A gravação continuará; recomenda-se a saída em páginas.",
-      "width": "Largura", "height": "Altura", "custom": "Personalizado", "nonNative": "excede o limite nativo"
+      "width": "Largura",
+      "height": "Altura",
+      "custom": "Personalizado",
+      "nonNative": "excede o limite nativo"
     }
-  }
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ]
 }

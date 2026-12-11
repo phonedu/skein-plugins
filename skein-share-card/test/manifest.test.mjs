@@ -18,7 +18,7 @@ const shortLabels = {
 };
 
 test("manifest version invalidates cached page resources", () => {
-  assert.equal(manifest.version, "1.0.4");
+  assert.equal(manifest.version, "1.1.0");
 });
 
 test("manifest has the same complete localization keys for all ten languages", () => {
@@ -32,10 +32,10 @@ test("manifest declares the required identity, platform, engine and permissions"
   assert.equal(manifest.id, "skein.share-card");
   assert.equal(manifest.publisher, "skein");
   assert.deepEqual(manifest.platforms, ["desktop"]);
-  assert.equal(manifest.engines.textus, ">=1.4.4");
+  assert.equal(manifest.engines.textus, ">=1.4.11");
   assert.deepEqual(manifest.permissions, ["editor.read", "files.read", "files.write"]);
-  assert.deepEqual(manifest.main, ["card-core.js", "host.js"]);
-  assert.equal("activationEvents" in manifest, false);
+  assert.deepEqual(manifest.main, ["card-core.js", "render-card.js", "rasterize.js", "host.js"]);
+  assert.deepEqual(manifest.activationEvents, ["onStartupFinished"]);
   assert.equal("exportLabel" in manifest.l10n.en, false);
 });
 
