@@ -73,7 +73,7 @@ function cardInput(page) {
 }
 
 function decorateCard(card) {
-  card.classList.add(`border-${settings.border}`, `font-${settings.font}`, `bg-${settings.background}`, `accent-${settings.accent}`, `output-${settings.mode}`);
+  card.classList.add(`border-${settings.border}`, `font-${settings.font}`, `bg-${settings.background}`, `accent-${settings.accent}`, `paper-${settings.paper}`, `title-rule-${settings.titleRule}`, `output-${settings.mode}`);
   return card;
 }
 
@@ -133,7 +133,7 @@ const chipGroup = (label, key, choices) => `<div class="control-group"><span cla
 const range = (label, key, min, max, step = 1, suffix = "") => `<label class="control-group"><span class="range-head"><span>${tr(label)}</span><output>${settings[key]}${suffix}</output></span><input class="tx-slider" type="range" data-range="${key}" min="${min}" max="${max}" step="${step}" value="${settings[key]}"></label>`;
 
 function styleControls() {
-  return `<div class="control-group"><span class="control-label">${tr("templates")}</span><div class="template-row">${[["memo","memo"],["ruled","ruled"],["bulletin","bulletin"]].map(([id,key]) => `<button class="tx-card template-card" data-template="${id}" aria-selected="${settings.template === id}"><span class="template-mini template-${id}"><i></i><i></i><i></i></span><span>${tr(key)}</span></button>`).join("")}</div></div>`;
+  return `<div class="control-group"><span class="control-label">${tr("templates")}</span><div class="template-row">${[["memo","memo"],["ruled","ruled"],["bulletin","bulletin"],["magazine","magazine"],["warm","warm"],["grid","grid"]].map(([id,key]) => `<button class="tx-card template-card" data-template="${id}" aria-selected="${settings.template === id}"><span class="template-mini template-${id}"><i></i><i></i><i></i></span><span>${tr(key)}</span></button>`).join("")}</div></div>`;
 }
 
 function contentControls() {
@@ -148,7 +148,9 @@ function layoutControls() {
 
 function appearanceControls() {
   const swatches = (key, values) => `<div class="control-group"><span class="control-label">${tr(key === "background" ? "background" : "accent")}</span><div class="swatches" data-choice="${key}">${values.map(([value,label,color]) => `<button class="swatch" data-value="${value}" aria-label="${tr(label)}" aria-selected="${settings[key] === value}" style="--swatch:${color}"></button>`).join("")}</div></div>`;
-  return swatches("background",[["paper","paper","var(--card-paper)"],["white","white","var(--card-white)"],["warm","warm","var(--card-warm)"],["yellow","yellow","var(--card-yellow)"],["dark","dark","var(--card-dark)"]]) + swatches("accent",[["rust","rust","var(--card-rust)"],["blue","blue","var(--card-blue)"],["green","green","var(--card-green)"],["red","red","var(--card-red)"]]);
+  return swatches("background",[["paper","paper","var(--card-paper)"],["white","white","var(--card-white)"],["warm","warm","var(--card-warm)"],["yellow","yellow","var(--card-yellow)"],["dark","dark","var(--card-dark)"]]) + swatches("accent",[["rust","rust","var(--card-rust)"],["blue","blue","var(--card-blue)"],["green","green","var(--card-green)"],["red","red","var(--card-red)"]])
+    + chipGroup("paper","paper",[["plain","paperPlain"],["ruled","paperRuled"],["ringed","paperRinged"]])
+    + chipGroup("titleRule","titleRule",[["none","none"],["thin","ruleThin"],["double","ruleDouble"],["thick","ruleThick"]]);
 }
 
 function typeControls() { return chipGroup("font","font",[["sans","sans"],["serif","serif"],["mono","mono"]]) + range("fontSize","fontSize",22,30,1,"px") + range("lineHeight","lineHeight",140,200,5,"%") + range("letterSpacing","letterSpacing",0,200,10) + range("paragraphSpacing","paragraphSpacing",0,27); }

@@ -59,10 +59,30 @@ test("template parser returns isolated defaults and rejects unknown ids", () => 
   assert.throws(() => core.templateSettings("missing"), /Unknown template/);
 });
 
-test("5B templates use enlarged 1:1 defaults", () => {
-  assert.deepEqual(core.templateSettings("memo"), { template: "memo", ratio: "1:1", layout: "quote", background: "paper", accent: "rust", font: "serif", fontSize: 25, lineHeight: 180, letterSpacing: 0, paragraphSpacing: 17, padding: 74, radius: 27, border: "line" });
-  assert.deepEqual(core.templateSettings("ruled"), { template: "ruled", ratio: "1:1", layout: "title", background: "white", accent: "blue", font: "sans", fontSize: 24, lineHeight: 190, letterSpacing: 0, paragraphSpacing: 14, padding: 68, radius: 17, border: "card" });
-  assert.deepEqual(core.templateSettings("bulletin"), { template: "bulletin", ratio: "1:1", layout: "badge", background: "dark", accent: "yellow", font: "sans", fontSize: 24, lineHeight: 165, letterSpacing: 1, paragraphSpacing: 20, padding: 64, radius: 14, border: "none" });
+test("every template is a complete preset of setting values", () => {
+  const keys = Object.keys(core.templateSettings("memo")).sort();
+  for (const id of ["memo", "ruled", "bulletin", "magazine", "warm", "grid"]) {
+    const preset = core.templateSettings(id);
+    assert.equal(preset.template, id);
+    assert.deepEqual(Object.keys(preset).sort(), keys, id);
+    assert.equal(preset.ratio, "1:1", id);
+  }
+  assert.equal(core.templateSettings("memo").paper, "plain");
+  assert.equal(core.templateSettings("ruled").paper, "ringed");
+  assert.equal(core.templateSettings("bulletin").titleRule, "thick");
+  assert.equal(core.templateSettings("magazine").titleRule, "double");
+  assert.equal(core.templateSettings("warm").background, "warm");
+  assert.equal(core.templateSettings("grid").accent, "red");
+});
+
+test("normalization keeps the decoration settings and falls back safely", () => {
+  const factory = { ...core.templateSettings("memo"), mode: "paged", scale: 1 };
+  const kept = core.normalizeSettings({ ...factory, paper: "ruled", titleRule: "double" }, factory);
+  assert.equal(kept.paper, "ruled");
+  assert.equal(kept.titleRule, "double");
+  const fixed = core.normalizeSettings({ ...factory, paper: "torn", titleRule: "sparkle" }, factory);
+  assert.equal(fixed.paper, "plain");
+  assert.equal(fixed.titleRule, "none");
 });
 
 test("5B ratio table exposes exact 1080-based dimensions", () => {

@@ -94,13 +94,19 @@ test("page CSS has no raw pixel or color values outside approved card constants"
   assert.doesNotMatch(withoutApproved, /(?:\d*\.)?\d+px|#[0-9a-f]{3,8}\b/i);
 });
 
-test("card elements inherit card colors and ruled template uses exportable binding rings instead of crossing lines", () => {
+test("card elements inherit card colors and paper decorations are settings, not template ids", () => {
   assert.match(css, /\.share-card\s+:where\(h1,h2,h3,h4,h5,h6,p,ul,ol,li,blockquote,pre,code,table,a,figure\)\s*\{[^}]*color:\s*inherit/s);
-  assert.doesNotMatch(css, /template-ruled[^}]*repeating-linear-gradient/);
-  const ruled = css.match(/\.share-card\.template-ruled\s*\{[^}]*\}/s)?.[0] || "";
-  assert.match(ruled, /background-image:\s*radial-gradient/);
-  assert.match(ruled, /linear-gradient/);
-  assert.doesNotMatch(css, /\.share-card\.template-ruled::(?:before|after)/);
+  // A template may not carry its own card styling: same settings, same card.
+  assert.doesNotMatch(css, /\.share-card\.template-/);
+  const ruled = css.match(/\.share-card\.paper-ruled\s*\{[^}]*\}/s)?.[0] || "";
+  assert.match(ruled, /repeating-linear-gradient/);
+  const ringed = css.match(/\.share-card\.paper-ringed\s*\{[^}]*\}/s)?.[0] || "";
+  assert.match(ringed, /radial-gradient/);
+  assert.match(ringed, /linear-gradient/);
+  assert.match(ringed, /repeating-linear-gradient/);
+  for (const kind of ["thin", "double", "thick"]) {
+    assert.match(css, new RegExp(`\\.share-card\\.title-rule-${kind} h1\\s*\\{[^}]*border`), kind);
+  }
 });
 
 test("fit resets preview scaling before measuring and delegates to pure fit calculation", () => {
@@ -130,9 +136,9 @@ test("all page resources use the manifest cache version", () => {
   }
 });
 
-test("plugin version and cache maintenance note are 1.1.0", () => {
-  assert.equal(manifest.version, "1.1.0");
-  assert.match(readme, /1\.1\.0/);
+test("plugin version and cache maintenance note are 1.2.0", () => {
+  assert.equal(manifest.version, "1.2.0");
+  assert.match(readme, /1\.2\.0/);
   assert.match(readme, /version/i);
 });
 
@@ -148,7 +154,7 @@ test("template picker is a three-column row of square distinct mini cards", () =
   assert.match(css, /\.template-row\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/s);
   assert.match(css, /\.template-mini\s*\{[^}]*aspect-ratio:\s*1\s*\/\s*1/s);
   assert.match(css, /-webkit-line-clamp:\s*2/);
-  assert.match(page, /\[\["memo","memo"\],\["ruled","ruled"\],\["bulletin","bulletin"\]\]/);
+  assert.match(page, /\[\["memo","memo"\],\["ruled","ruled"\],\["bulletin","bulletin"\],\["magazine","magazine"\],\["warm","warm"\],\["grid","grid"\]\]/);
 });
 
 test("5B controls expose exact enlarged ranges and all ratios", () => {

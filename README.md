@@ -37,7 +37,7 @@ document. The preview's zoom never changes the exported size.
 | --- | --- |
 | ![Memo template](docs/screenshots/share-card-memo.jpg) | ![Dark bulletin template](docs/screenshots/share-card-bulletin.jpg) |
 
-- Release: [skein.share-card 1.1.0](https://github.com/phonedu/skein-plugins/releases/tag/skein-share-card-v1.1.0)
-- Package: `Skein-share-card-1.1.0.textusplugin`
+- Release: [skein.share-card 1.2.0](https://github.com/phonedu/skein-plugins/releases/tag/skein-share-card-v1.2.0)
+- Package: `Skein-share-card-1.2.0.textusplugin`
 - Requires Textus 1.4.11+; desktop only
 - Read more: [skein-share-card/README.md](skein-share-card/README.md)
