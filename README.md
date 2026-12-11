@@ -30,11 +30,13 @@ each row's status, date and id; a card opens into its own page.
 Turns the open note into a shareable PNG card, 1080 px wide: memo, ruled
 notebook, dark bulletin, magazine, warm paper or grid, with paper and
 title-rule settings under them, ratio presets from 1:1 to 16:9 (plus custom
-sizes) and 1x or 2x output. **Save to library** writes the card under
-`附件/卡片/`; **File › Export** writes one image straight from the document, as
-PNG or as a vector SVG; the preview also saves the whole page set as one PDF or one ZIP. Set your own avatar once under Content and it is kept for every card;
-a watermark can sit in any of the four corners at its own opacity.
-The preview's zoom never changes the exported size.
+sizes) and 1x or 2x output. Paged output splits by height or at every `##`
+heading. **Save to library** writes the card under `附件/卡片/`; **File › Export**
+writes one image straight from the document, as PNG or as a vector SVG; the
+preview also saves the whole page set as one PDF or one ZIP. Set your own avatar
+once under Content and it is kept for every card; a watermark can sit in any of
+the four corners at its own opacity. The preview's zoom never changes the
+exported size.
 
 | Memo | Dark bulletin |
 | --- | --- |

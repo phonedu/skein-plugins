@@ -104,14 +104,14 @@ test("page number style normalizes to the three offered forms", () => {
   assert.equal(core.normalizeSettings({ ...factory, pageStyle: "roman" }, factory).pageStyle, "padded");
 });
 
-test("5B ratio table exposes exact 1080-based dimensions", () => {
+test("ratio table exposes exact 1080-based dimensions", () => {
   assert.deepEqual(core.RATIO_SIZES, {
     "1:1": [1080, 1080], "3:4": [1080, 1440], "4:3": [1080, 810], "3:2": [1080, 720],
     "2:3": [1080, 1620], "3:5": [1080, 1800], "9:16": [1080, 1920], "16:9": [1080, 608],
   });
 });
 
-test("settings normalization accepts every 5B ratio and clamps custom dimensions", () => {
+test("settings normalization accepts every ratio and clamps custom dimensions", () => {
   const factory = { ...core.templateSettings("memo"), mode: "paged", scale: 1, customWidth: 1080, customHeight: 1080 };
   for (const ratio of ["auto", "1:1", "3:4", "4:3", "3:2", "2:3", "3:5", "9:16", "16:9", "custom"]) {
     assert.equal(core.normalizeSettings({ ...factory, ratio }, factory).ratio, ratio);

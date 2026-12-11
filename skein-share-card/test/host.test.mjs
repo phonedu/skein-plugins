@@ -1,7 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fileURLToPath } from "node:url";
-import { loadPlugin } from "../../../textus-plugins/packages/textus-plugin/test.mjs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
+
+// The harness lives in the textus-plugins checkout beside this repository, or
+// wherever TEXTUS_PLUGINS_DIR points.
+const harness = process.env.TEXTUS_PLUGINS_DIR
+  ? pathToFileURL(join(process.env.TEXTUS_PLUGINS_DIR, "packages/textus-plugin/test.mjs")).href
+  : new URL("../../../textus-plugins/packages/textus-plugin/test.mjs", import.meta.url).href;
+const { loadPlugin } = await import(harness).catch((error) => {
+  if (error?.code !== "ERR_MODULE_NOT_FOUND") throw error;
+  throw new Error(`Plugin test harness not found: ${harness}\nSet TEXTUS_PLUGINS_DIR or clone textus-plugins beside this repository.`);
+});
 
 const DIR = fileURLToPath(new URL("..", import.meta.url));
 

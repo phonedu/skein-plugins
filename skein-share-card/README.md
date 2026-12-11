@@ -24,12 +24,15 @@ Move saved files with the file manager when another location is needed.
 
 **Save PDF** writes the whole page set as one PDF (page images, so no selectable text); **Save ZIP** packs the same PNGs into one file. Both take their pages from the preview, so the count and order are exactly what you see. A transparent background is flattened onto white in the PDF.
 
-**File › Export › PNG card** writes one image of the whole note with the usual save dialog, using the settings saved with **Set as default**. **File › Export › SVG card** writes the same card as a vector file (pictures inlined, text and shapes vector). Both are a single file, so the paged set still comes from Save to library.
-
+**File › Export › PNG card** writes one image of the whole note with the usual save dialog, using the settings saved with **Set as default**. **File › Export › SVG card** writes the same card as a vector file (pictures inlined, text and shapes vector). Both are a single file; for the whole paged set use Save to library, Save PDF or Save ZIP in the preview.
 
 Front matter keys `title`, `author`, `date`, `source`, `source_url`, `book`, `avatar`, and `logo` are recognized.
 
 **Avatar**: Content › Avatar sets a picture once — pick any image in the open folder — and it is stored with the plugin, so every card after that uses it without touching the note. A note's own `avatar:` front matter still wins. Relative images, avatars, and logos must be inside the open folder.
+
+## Tests
+
+Run `node --test test/*.mjs` from this directory. The host tests load the plugin harness from a `textus-plugins` checkout beside this repository; point `TEXTUS_PLUGINS_DIR` at one elsewhere.
 
 ## Implementation notes
 

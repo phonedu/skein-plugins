@@ -164,7 +164,7 @@ test("plugin version and cache maintenance note are 1.10.1", () => {
   assert.match(readme, /version/i);
 });
 
-test("5B card CSS has exact ratio heights, enlarged local tokens, and no shadow", () => {
+test("card CSS has exact ratio heights, enlarged local tokens, and no shadow", () => {
   assert.match(css, /\.share-card\s*\{[^}]*--space-1:\s*calc\(6\.75 \* var\(--card-px\)\)[^}]*min-height:\s*calc\(486 \* var\(--card-px\)\)/s);
   for (const [ratio, height] of Object.entries({ "1:1":1080,"3:4":1440,"4:3":810,"3:2":720,"2:3":1620,"3:5":1800,"9:16":1920,"16:9":608 })) {
     assert.match(css, new RegExp(`data-ratio="${ratio.replace(":", "\\:")}"\\]\\s*\\{[^}]*height:\\s*calc\\(${height} \\* var\\(--card-px\\)\\)`));
@@ -179,7 +179,7 @@ test("template picker is a three-column row of square distinct mini cards", () =
   assert.match(page, /\[\["memo","memo"\],\["ruled","ruled"\],\["bulletin","bulletin"\],\["magazine","magazine"\],\["warm","warm"\],\["grid","grid"\]\]/);
 });
 
-test("5B controls expose exact enlarged ranges and all ratios", () => {
+test("controls expose exact enlarged ranges and all ratios", () => {
   assert.match(page, /\[\["auto","auto"\],\["1:1","1:1"\],\["3:4","3:4"\],\["4:3","4:3"\],\["3:2","3:2"\],\["2:3","2:3"\],\["3:5","3:5"\],\["9:16","9:16"\],\["16:9","16:9"\],\["custom","custom"\]\]/);
   assert.match(page, /\[\["51","compact"\],\["74","standard"\],\["101","spacious"\]\]/);
   assert.match(page, /range\("padding","padding",40,121\)/);
