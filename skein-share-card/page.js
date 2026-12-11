@@ -95,7 +95,7 @@ const shrinkAvatar = (dataUrl) => new Promise((resolve) => {
 });
 
 function decorateCard(card) {
-  card.classList.add(`border-${settings.border}`, `font-${settings.font}`, `bg-${settings.background}`, `accent-${settings.accent}`, `paper-${settings.paper}`, `title-rule-${settings.titleRule}`, `align-${settings.align}`, `output-${settings.mode}`);
+  card.classList.add(`border-${settings.border}`, `font-${settings.font}`, `bg-${settings.background}`, `accent-${settings.accent}`, `paper-${settings.paper}`, `title-rule-${settings.titleRule}`, `align-${settings.align}`, `fill-${settings.bgStyle}`, `texture-${settings.texture}`, `output-${settings.mode}`);
   return card;
 }
 
@@ -182,7 +182,12 @@ function layoutControls() {
 
 function appearanceControls() {
   const swatches = (key, values) => `<div class="control-group"><span class="control-label">${tr(key === "background" ? "background" : "accent")}</span><div class="swatches" data-choice="${key}">${values.map(([value,label,color]) => `<button class="swatch" data-value="${value}" aria-label="${tr(label)}" aria-selected="${settings[key] === value}" style="--swatch:${color}"></button>`).join("")}</div></div>`;
-  return swatches("background",[["paper","paper","var(--card-paper)"],["white","white","var(--card-white)"],["warm","warm","var(--card-warm)"],["yellow","yellow","var(--card-yellow)"],["dark","dark","var(--card-dark)"]]) + swatches("accent",[["rust","rust","var(--card-rust)"],["blue","blue","var(--card-blue)"],["green","green","var(--card-green)"],["red","red","var(--card-red)"]])
+  return swatches("background",[["paper","paper","var(--card-paper)"],["white","white","var(--card-white)"],["warm","warm","var(--card-warm)"],["yellow","yellow","var(--card-yellow)"],["dark","dark","var(--card-dark)"]])
+    + chipGroup("bgStyle","bgStyle",[["solid","bgSolid"],["gradient","bgGradient"],["transparent","bgTransparent"]])
+    + (settings.bgStyle === "gradient" ? range("bgAngle","bgAngle",0,360,45,"°") : "")
+    + chipGroup("texture","texture",[["none","none"],["grain","textureGrain"],["dots","textureDots"],["lines","textureLines"]])
+    + (settings.texture !== "none" ? range("textureOpacity","textureOpacity",0,30,5,"%") : "")
+    + swatches("accent",[["rust","rust","var(--card-rust)"],["blue","blue","var(--card-blue)"],["green","green","var(--card-green)"],["red","red","var(--card-red)"]])
     + chipGroup("border","border",[["none","none"],["line","line"],["card","card"]])
     + chipGroup("paper","paper",[["plain","paperPlain"],["ruled","paperRuled"],["ringed","paperRinged"]])
     + chipGroup("titleRule","titleRule",[["none","none"],["thin","ruleThin"],["double","ruleDouble"],["thick","ruleThick"]]);
@@ -193,7 +198,7 @@ function typeControls() { return chipGroup("font","font",[["sans","sans"],["seri
 function renderControls() {
   $("#controls").innerHTML = ({ style: styleControls, content: contentControls, layout: layoutControls, appearance: appearanceControls, type: typeControls })[section]();
   $$('[data-template]').forEach((node) => node.onclick = () => setSetting("template", node.dataset.template, true));
-  $$('[data-choice]').forEach((group) => $$('[data-value]', group).forEach((node) => node.onclick = () => setSetting(group.dataset.choice, /^\d+$/.test(node.dataset.value) ? Number(node.dataset.value) : node.dataset.value, group.dataset.choice === "ratio")));
+  $$('[data-choice]').forEach((group) => $$('[data-value]', group).forEach((node) => node.onclick = () => setSetting(group.dataset.choice, /^\d+$/.test(node.dataset.value) ? Number(node.dataset.value) : node.dataset.value, ["ratio", "bgStyle", "texture"].includes(group.dataset.choice))));
   $$('[data-toggle]').forEach((node) => node.onchange = () => setSetting(node.dataset.toggle, node.checked));
   $$('[data-avatar]').forEach((node) => node.onclick = async () => {
     if (node.dataset.avatar === "pick") return api.postMessage({ type: "pick-avatar" });

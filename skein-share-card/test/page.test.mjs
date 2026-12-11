@@ -98,11 +98,10 @@ test("card elements inherit card colors and paper decorations are settings, not 
   assert.match(css, /\.share-card\s+:where\(h1,h2,h3,h4,h5,h6,p,ul,ol,li,blockquote,pre,code,table,a,figure\)\s*\{[^}]*color:\s*inherit/s);
   // A template may not carry its own card styling: same settings, same card.
   assert.doesNotMatch(css, /\.share-card\.template-/);
-  const ruled = css.match(/\.share-card\.paper-ruled\s*\{[^}]*\}/s)?.[0] || "";
+  const ruled = css.match(/\.share-card\.paper-ruled \.card-paper\s*\{[^}]*\}/s)?.[0] || "";
   assert.match(ruled, /repeating-linear-gradient/);
-  const ringed = css.match(/\.share-card\.paper-ringed\s*\{[^}]*\}/s)?.[0] || "";
+  const ringed = css.match(/\.share-card\.paper-ringed \.card-paper\s*\{[^}]*\}/s)?.[0] || "";
   assert.match(ringed, /radial-gradient/);
-  assert.match(ringed, /linear-gradient/);
   assert.match(ringed, /repeating-linear-gradient/);
   for (const kind of ["thin", "double", "thick"]) {
     assert.match(css, new RegExp(`\\.share-card\\.title-rule-${kind} h1\\s*\\{[^}]*border`), kind);
@@ -136,9 +135,9 @@ test("all page resources use the manifest cache version", () => {
   }
 });
 
-test("plugin version and cache maintenance note are 1.5.0", () => {
-  assert.equal(manifest.version, "1.5.0");
-  assert.match(readme, /1\.5\.0/);
+test("plugin version and cache maintenance note are 1.6.0", () => {
+  assert.equal(manifest.version, "1.6.0");
+  assert.match(readme, /1\.6\.0/);
   assert.match(readme, /version/i);
 });
 
@@ -189,4 +188,14 @@ test("type controls carry alignment and a title size; border moved to Look", () 
   assert.match(appearance, /chipGroup\("border"/);
   assert.match(css, /\.card-header h1 \{[^}]*--card-title-ratio/);
   assert.match(css, /\.share-card\.align-center \.card-header/);
+});
+
+test("look offers background style, angle, texture and its strength", () => {
+  const appearance = page.match(/function appearanceControls\(\)[\s\S]*?\n}/)?.[0] || "";
+  assert.match(appearance, /chipGroup\("bgStyle","bgStyle",\[\["solid","bgSolid"\],\["gradient","bgGradient"\],\["transparent","bgTransparent"\]\]\)/);
+  assert.match(appearance, /range\("bgAngle","bgAngle",0,360,45,"°"\)/);
+  assert.match(appearance, /chipGroup\("texture","texture",\[\["none","none"\],\["grain","textureGrain"\],\["dots","textureDots"\],\["lines","textureLines"\]\]\)/);
+  assert.match(appearance, /range\("textureOpacity","textureOpacity",0,30,5,"%"\)/);
+  assert.match(css, /\.share-card\.fill-gradient \{[^}]*linear-gradient\(var\(--card-angle/);
+  assert.match(css, /\.share-card\.fill-transparent \{ background: transparent; \}/);
 });

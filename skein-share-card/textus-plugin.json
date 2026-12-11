@@ -1,7 +1,7 @@
 {
   "id": "skein.share-card",
   "name": "%name%",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "skein",
   "description": "%description%",
   "license": "MIT",
@@ -165,7 +165,17 @@
       "align": "Alignment",
       "alignLeft": "Left",
       "alignCenter": "Center",
-      "titleSize": "Title size"
+      "titleSize": "Title size",
+      "bgStyle": "Background style",
+      "bgSolid": "Solid",
+      "bgGradient": "Gradient",
+      "bgTransparent": "Transparent",
+      "bgAngle": "Angle",
+      "texture": "Texture",
+      "textureGrain": "Grid",
+      "textureDots": "Dots",
+      "textureLines": "Lines",
+      "textureOpacity": "Texture strength"
     },
     "zh": {
       "name": "分享卡片",
@@ -286,7 +296,17 @@
       "align": "对齐",
       "alignLeft": "左对齐",
       "alignCenter": "居中",
-      "titleSize": "标题字号"
+      "titleSize": "标题字号",
+      "bgStyle": "背景样式",
+      "bgSolid": "纯色",
+      "bgGradient": "渐变",
+      "bgTransparent": "透明",
+      "bgAngle": "角度",
+      "texture": "纹理",
+      "textureGrain": "网格",
+      "textureDots": "点阵",
+      "textureLines": "斜线",
+      "textureOpacity": "纹理浓度"
     },
     "zh-Hant": {
       "name": "分享卡片",
@@ -407,7 +427,17 @@
       "align": "對齊",
       "alignLeft": "左對齊",
       "alignCenter": "置中",
-      "titleSize": "標題字號"
+      "titleSize": "標題字號",
+      "bgStyle": "背景樣式",
+      "bgSolid": "純色",
+      "bgGradient": "漸變",
+      "bgTransparent": "透明",
+      "bgAngle": "角度",
+      "texture": "紋理",
+      "textureGrain": "網格",
+      "textureDots": "點陣",
+      "textureLines": "斜線",
+      "textureOpacity": "紋理濃度"
     },
     "ja": {
       "name": "共有カード",
@@ -528,7 +558,17 @@
       "align": "配置",
       "alignLeft": "左揃え",
       "alignCenter": "中央",
-      "titleSize": "見出しサイズ"
+      "titleSize": "見出しサイズ",
+      "bgStyle": "背景スタイル",
+      "bgSolid": "単色",
+      "bgGradient": "グラデーション",
+      "bgTransparent": "透明",
+      "bgAngle": "角度",
+      "texture": "テクスチャ",
+      "textureGrain": "方眼",
+      "textureDots": "ドット",
+      "textureLines": "斜線",
+      "textureOpacity": "テクスチャの濃さ"
     },
     "ko": {
       "name": "공유 카드",
@@ -649,7 +689,17 @@
       "align": "정렬",
       "alignLeft": "왼쪽",
       "alignCenter": "가운데",
-      "titleSize": "제목 크기"
+      "titleSize": "제목 크기",
+      "bgStyle": "배경 스타일",
+      "bgSolid": "단색",
+      "bgGradient": "그라데이션",
+      "bgTransparent": "투명",
+      "bgAngle": "각도",
+      "texture": "질감",
+      "textureGrain": "모눈",
+      "textureDots": "도트",
+      "textureLines": "사선",
+      "textureOpacity": "질감 농도"
     },
     "es": {
       "name": "Tarjeta para compartir",
@@ -770,7 +820,17 @@
       "align": "Alineación",
       "alignLeft": "Izquierda",
       "alignCenter": "Centro",
-      "titleSize": "Tamaño del título"
+      "titleSize": "Tamaño del título",
+      "bgStyle": "Estilo de fondo",
+      "bgSolid": "Sólido",
+      "bgGradient": "Degradado",
+      "bgTransparent": "Transparente",
+      "bgAngle": "Ángulo",
+      "texture": "Textura",
+      "textureGrain": "Cuadrícula",
+      "textureDots": "Puntos",
+      "textureLines": "Líneas",
+      "textureOpacity": "Intensidad"
     },
     "fr": {
       "name": "Carte à partager",
@@ -891,7 +951,17 @@
       "align": "Alignement",
       "alignLeft": "Gauche",
       "alignCenter": "Centré",
-      "titleSize": "Taille du titre"
+      "titleSize": "Taille du titre",
+      "bgStyle": "Style de fond",
+      "bgSolid": "Uni",
+      "bgGradient": "Dégradé",
+      "bgTransparent": "Transparent",
+      "bgAngle": "Angle",
+      "texture": "Texture",
+      "textureGrain": "Grille",
+      "textureDots": "Points",
+      "textureLines": "Lignes",
+      "textureOpacity": "Intensité"
     },
     "de": {
       "name": "Teilbare Karte",
@@ -1012,7 +1082,17 @@
       "align": "Ausrichtung",
       "alignLeft": "Links",
       "alignCenter": "Mitte",
-      "titleSize": "Titelgröße"
+      "titleSize": "Titelgröße",
+      "bgStyle": "Hintergrundstil",
+      "bgSolid": "Einfarbig",
+      "bgGradient": "Verlauf",
+      "bgTransparent": "Transparent",
+      "bgAngle": "Winkel",
+      "texture": "Textur",
+      "textureGrain": "Raster",
+      "textureDots": "Punkte",
+      "textureLines": "Linien",
+      "textureOpacity": "Stärke"
     },
     "ru": {
       "name": "Карточка для публикации",
@@ -1133,7 +1213,17 @@
       "align": "Выравнивание",
       "alignLeft": "Слева",
       "alignCenter": "По центру",
-      "titleSize": "Размер заголовка"
+      "titleSize": "Размер заголовка",
+      "bgStyle": "Стиль фона",
+      "bgSolid": "Сплошной",
+      "bgGradient": "Градиент",
+      "bgTransparent": "Прозрачный",
+      "bgAngle": "Угол",
+      "texture": "Текстура",
+      "textureGrain": "Сетка",
+      "textureDots": "Точки",
+      "textureLines": "Линии",
+      "textureOpacity": "Сила"
     },
     "pt": {
       "name": "Cartão para partilhar",
@@ -1254,7 +1344,17 @@
       "align": "Alinhamento",
       "alignLeft": "Esquerda",
       "alignCenter": "Centro",
-      "titleSize": "Tamanho do título"
+      "titleSize": "Tamanho do título",
+      "bgStyle": "Estilo de fundo",
+      "bgSolid": "Sólido",
+      "bgGradient": "Gradiente",
+      "bgTransparent": "Transparente",
+      "bgAngle": "Ângulo",
+      "texture": "Textura",
+      "textureGrain": "Grelha",
+      "textureDots": "Pontos",
+      "textureLines": "Linhas",
+      "textureOpacity": "Intensidade"
     }
   },
   "activationEvents": [

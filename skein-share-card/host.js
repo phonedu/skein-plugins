@@ -126,7 +126,7 @@ async function renderExportCard(input, ctx, render) {
       markdown: parsed.body, meta, assets, settings,
       labels: { words: t("words", "{0}"), minutes: t("minutes", "{0}"), excerpt: t("excerpt"), logo: t("logo") },
     });
-    card.classList.add(`border-${settings.border}`, `font-${settings.font}`, `bg-${settings.background}`, `accent-${settings.accent}`, `paper-${settings.paper}`, `title-rule-${settings.titleRule}`, `align-${settings.align}`, `output-${settings.mode}`);
+    card.classList.add(`border-${settings.border}`, `font-${settings.font}`, `bg-${settings.background}`, `accent-${settings.accent}`, `paper-${settings.paper}`, `title-rule-${settings.titleRule}`, `align-${settings.align}`, `fill-${settings.bgStyle}`, `texture-${settings.texture}`, `output-${settings.mode}`);
     stage.append(card);
     // A fresh <img> has no intrinsic size until decoded, and the clone copies
     // computed width/height, so an undecoded picture would export at 0×0.

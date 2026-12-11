@@ -34,6 +34,8 @@
     style.setProperty("--card-radius", `${settings.radius ?? 27}px`);
     style.setProperty("--card-font-size", `${settings.fontSize || 25}px`);
     style.setProperty("--card-title-ratio", String((Number(settings.titleScale) || 175) / 100));
+    style.setProperty("--card-angle", `${Number(settings.bgAngle) || 135}deg`);
+    style.setProperty("--card-texture-opacity", String((Number(settings.textureOpacity ?? 12)) / 100));
     style.setProperty("--card-line-height", String((settings.lineHeight || 180) / 100));
     style.setProperty("--card-letter-spacing", `${(settings.letterSpacing || 0) / 100}em`);
     style.setProperty("--card-paragraph-gap", `${settings.paragraphSpacing ?? 17}px`);
@@ -139,6 +141,14 @@
     card.className = `share-card template-${settings.template || "memo"} layout-${settings.layout || "quote"}`;
     card.dataset.ratio = settings.ratio || "auto";
     applyCardVariables(card.style, settings);
+    // Paper and grain are their own layers: a gradient must not overwrite
+    // the ruled sheet, and computed background-images do not compose.
+    if (settings.paper && settings.paper !== "plain") {
+      const paper = doc.createElement("span"); paper.className = "card-paper"; paper.setAttribute("aria-hidden", "true"); card.append(paper);
+    }
+    if (settings.texture && settings.texture !== "none") {
+      const texture = doc.createElement("span"); texture.className = "card-texture"; texture.setAttribute("aria-hidden", "true"); card.append(texture);
+    }
     const header = doc.createElement("header"); header.className = "card-header";
     if (settings.showQuote !== false) { const quote = doc.createElement("span"); quote.className = "card-quote"; quote.textContent = "“"; header.append(quote); }
     if (settings.showLogo && meta.logo) { const logo = doc.createElement("img"); logo.className = "card-logo"; logo.src = assets[meta.logo] || ""; logo.alt = labels.logo || "Logo"; if (logo.src) header.append(logo); }

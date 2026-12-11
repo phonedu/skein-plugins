@@ -174,3 +174,17 @@ test("title scale and alignment are settings with safe bounds", () => {
   assert.equal(clamped.align, "left");
   assert.equal(core.normalizeSettings({ ...factory, titleScale: 10 }, factory).titleScale, 120);
 });
+
+test("background style, angle and texture are bounded settings", () => {
+  const factory = { ...core.templateSettings("memo"), mode: "paged", scale: 1 };
+  const kept = core.normalizeSettings({ ...factory, bgStyle: "gradient", bgAngle: 90, texture: "dots", textureOpacity: 24 }, factory);
+  assert.equal(kept.bgStyle, "gradient");
+  assert.equal(kept.bgAngle, 90);
+  assert.equal(kept.texture, "dots");
+  assert.equal(kept.textureOpacity, 24);
+  const fixed = core.normalizeSettings({ ...factory, bgStyle: "noise", bgAngle: 900, texture: "sparkle", textureOpacity: 99 }, factory);
+  assert.equal(fixed.bgStyle, "solid");
+  assert.equal(fixed.bgAngle, 360);
+  assert.equal(fixed.texture, "none");
+  assert.equal(fixed.textureOpacity, 30);
+});
