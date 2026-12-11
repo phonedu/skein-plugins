@@ -95,7 +95,7 @@ const shrinkAvatar = (dataUrl) => new Promise((resolve) => {
 });
 
 function decorateCard(card) {
-  card.classList.add(`border-${settings.border}`, `font-${settings.font}`, `bg-${settings.background}`, `accent-${settings.accent}`, `paper-${settings.paper}`, `title-rule-${settings.titleRule}`, `output-${settings.mode}`);
+  card.classList.add(`border-${settings.border}`, `font-${settings.font}`, `bg-${settings.background}`, `accent-${settings.accent}`, `paper-${settings.paper}`, `title-rule-${settings.titleRule}`, `align-${settings.align}`, `output-${settings.mode}`);
   return card;
 }
 
@@ -172,19 +172,23 @@ function contentControls() {
   return avatarControls() + `<div class="switch-grid">${toggles.map(([key,label]) => `<label class="switch-row" title="${key === "showLogo" && !parsed.meta.logo ? tr("logoUnavailable") : ""}"><span>${tr(label)}</span><input class="tx-switch" role="switch" type="checkbox" data-toggle="${key}" ${settings[key] ? "checked" : ""} ${key === "showLogo" && !parsed.meta.logo ? "disabled" : ""}></label>`).join("")}</div><label class="control-group"><span class="control-label">${tr("watermark")}</span><input class="tx-input" data-text="watermark" value="${renderer.escapeHtml(settings.watermark || "")}" placeholder="${tr("watermarkHint")}"></label>${chipGroup("sourceStyle","sourceMode",[["document","sourceDocument"],["book","sourceBook"]])}`;
 }
 
+const groupHeading = (key) => `<p class="group-heading">${tr(key)}</p>`;
+
 function layoutControls() {
   const custom = settings.ratio === "custom" ? `<div class="custom-size"><label class="control-group"><span class="control-label">${tr("width")}</span><input class="tx-input" type="number" data-number="customWidth" min="600" max="2400" value="${settings.customWidth}"></label><label class="control-group"><span class="control-label">${tr("height")}</span><input class="tx-input" type="number" data-number="customHeight" min="600" max="2400" value="${settings.customHeight}"></label></div>` : "";
-  return chipGroup("ratio","ratio",[["auto","auto"],["1:1","1:1"],["3:4","3:4"],["4:3","4:3"],["3:2","3:2"],["2:3","2:3"],["3:5","3:5"],["9:16","9:16"],["16:9","16:9"],["custom","custom"]]) + `<p class="ratio-note">3:5 · ${tr("nonNative")}</p>` + custom + chipGroup("mode","mode",[["long","long"],["paged","paged"]]) + chipGroup("density","padding",[["51","compact"],["74","standard"],["101","spacious"]]) + range("padding","padding",40,121) + range("radius","radius",7,47) + chipGroup("border","border",[["none","none"],["line","line"],["card","card"]]) + chipGroup("layoutPreset","layout",[["title","titleFirst"],["quote","quoteFirst"],["badge","badgeStyle"]]);
+  return groupHeading("size") + chipGroup("ratio","ratio",[["auto","auto"],["1:1","1:1"],["3:4","3:4"],["4:3","4:3"],["3:2","3:2"],["2:3","2:3"],["3:5","3:5"],["9:16","9:16"],["16:9","16:9"],["custom","custom"]]) + `<p class="ratio-note">3:5 · ${tr("nonNative")}</p>` + custom
+    + groupHeading("layoutGroup") + chipGroup("mode","mode",[["long","long"],["paged","paged"]]) + chipGroup("density","padding",[["51","compact"],["74","standard"],["101","spacious"]]) + range("padding","padding",40,121) + range("radius","radius",7,47) + chipGroup("layoutPreset","layout",[["title","titleFirst"],["quote","quoteFirst"],["badge","badgeStyle"]]);
 }
 
 function appearanceControls() {
   const swatches = (key, values) => `<div class="control-group"><span class="control-label">${tr(key === "background" ? "background" : "accent")}</span><div class="swatches" data-choice="${key}">${values.map(([value,label,color]) => `<button class="swatch" data-value="${value}" aria-label="${tr(label)}" aria-selected="${settings[key] === value}" style="--swatch:${color}"></button>`).join("")}</div></div>`;
   return swatches("background",[["paper","paper","var(--card-paper)"],["white","white","var(--card-white)"],["warm","warm","var(--card-warm)"],["yellow","yellow","var(--card-yellow)"],["dark","dark","var(--card-dark)"]]) + swatches("accent",[["rust","rust","var(--card-rust)"],["blue","blue","var(--card-blue)"],["green","green","var(--card-green)"],["red","red","var(--card-red)"]])
+    + chipGroup("border","border",[["none","none"],["line","line"],["card","card"]])
     + chipGroup("paper","paper",[["plain","paperPlain"],["ruled","paperRuled"],["ringed","paperRinged"]])
     + chipGroup("titleRule","titleRule",[["none","none"],["thin","ruleThin"],["double","ruleDouble"],["thick","ruleThick"]]);
 }
 
-function typeControls() { return chipGroup("font","font",[["sans","sans"],["serif","serif"],["mono","mono"]]) + range("fontSize","fontSize",22,30,1,"px") + range("lineHeight","lineHeight",140,200,5,"%") + range("letterSpacing","letterSpacing",0,200,10) + range("paragraphSpacing","paragraphSpacing",0,27); }
+function typeControls() { return chipGroup("font","font",[["sans","sans"],["serif","serif"],["mono","mono"]]) + chipGroup("align","align",[["left","alignLeft"],["center","alignCenter"]]) + range("fontSize","fontSize",22,30,1,"px") + range("titleScale","titleScale",120,220,5,"%") + range("lineHeight","lineHeight",140,200,5,"%") + range("letterSpacing","letterSpacing",0,200,10) + range("paragraphSpacing","paragraphSpacing",0,27); }
 
 function renderControls() {
   $("#controls").innerHTML = ({ style: styleControls, content: contentControls, layout: layoutControls, appearance: appearanceControls, type: typeControls })[section]();

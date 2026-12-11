@@ -163,3 +163,14 @@ test("settings normalization rejects unknown values and makes template combinati
   assert.equal(legacy.mode, "long");
   assert.equal(legacy.scale, 2);
 });
+
+test("title scale and alignment are settings with safe bounds", () => {
+  const factory = { ...core.templateSettings("memo"), mode: "paged", scale: 1 };
+  const kept = core.normalizeSettings({ ...factory, titleScale: 200, align: "center" }, factory);
+  assert.equal(kept.titleScale, 200);
+  assert.equal(kept.align, "center");
+  const clamped = core.normalizeSettings({ ...factory, titleScale: 400, align: "right" }, factory);
+  assert.equal(clamped.titleScale, 220);
+  assert.equal(clamped.align, "left");
+  assert.equal(core.normalizeSettings({ ...factory, titleScale: 10 }, factory).titleScale, 120);
+});

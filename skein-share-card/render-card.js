@@ -33,6 +33,7 @@
     style.setProperty("--card-padding", `${settings.padding || 74}px`);
     style.setProperty("--card-radius", `${settings.radius ?? 27}px`);
     style.setProperty("--card-font-size", `${settings.fontSize || 25}px`);
+    style.setProperty("--card-title-ratio", String((Number(settings.titleScale) || 175) / 100));
     style.setProperty("--card-line-height", String((settings.lineHeight || 180) / 100));
     style.setProperty("--card-letter-spacing", `${(settings.letterSpacing || 0) / 100}em`);
     style.setProperty("--card-paragraph-gap", `${settings.paragraphSpacing ?? 17}px`);

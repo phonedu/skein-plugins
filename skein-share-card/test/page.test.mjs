@@ -136,9 +136,9 @@ test("all page resources use the manifest cache version", () => {
   }
 });
 
-test("plugin version and cache maintenance note are 1.3.2", () => {
-  assert.equal(manifest.version, "1.3.2");
-  assert.match(readme, /1\.3\.2/);
+test("plugin version and cache maintenance note are 1.4.0", () => {
+  assert.equal(manifest.version, "1.4.0");
+  assert.match(readme, /1\.4\.0/);
   assert.match(readme, /version/i);
 });
 
@@ -178,4 +178,15 @@ test("source style excludes hidden and choice chips have a visible selected stat
   assert.match(selected, /color:\s*var\(--ui-accent-text\)/);
   assert.match(selected, /border-color:\s*var\(--ui-accent\)/);
   assert.match(page, /aria-selected="\$\{String\(settings\[key\]\) === String\(value\)\}"/);
+});
+
+test("type controls carry alignment and a title size; border moved to Look", () => {
+  assert.match(page, /chipGroup\("align","align",\[\["left","alignLeft"\],\["center","alignCenter"\]\]\)/);
+  assert.match(page, /range\("titleScale","titleScale",120,220,5,"%"\)/);
+  const layout = page.match(/function layoutControls\(\)[\s\S]*?\n}/)?.[0] || "";
+  assert.doesNotMatch(layout, /chipGroup\("border"/);
+  const appearance = page.match(/function appearanceControls\(\)[\s\S]*?\n}/)?.[0] || "";
+  assert.match(appearance, /chipGroup\("border"/);
+  assert.match(css, /\.card-header h1 \{[^}]*--card-title-ratio/);
+  assert.match(css, /\.share-card\.align-center \.card-header/);
 });

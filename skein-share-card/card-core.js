@@ -12,12 +12,12 @@
   // write, nothing that CSS keys off the template id. Two templates with the
   // same values must render the same card.
   const TEMPLATES = {
-    memo: { template: "memo", ratio: "1:1", layout: "quote", background: "paper", accent: "rust", font: "serif", fontSize: 25, lineHeight: 180, letterSpacing: 0, paragraphSpacing: 17, padding: 74, radius: 27, border: "line", paper: "plain", titleRule: "none" },
-    ruled: { template: "ruled", ratio: "1:1", layout: "title", background: "white", accent: "blue", font: "sans", fontSize: 24, lineHeight: 190, letterSpacing: 0, paragraphSpacing: 14, padding: 68, radius: 17, border: "card", paper: "ruled", titleRule: "none" },
-    bulletin: { template: "bulletin", ratio: "1:1", layout: "badge", background: "dark", accent: "yellow", font: "sans", fontSize: 24, lineHeight: 165, letterSpacing: 1, paragraphSpacing: 20, padding: 64, radius: 14, border: "none", paper: "plain", titleRule: "thick" },
-    magazine: { template: "magazine", ratio: "1:1", layout: "title", background: "white", accent: "rust", font: "serif", fontSize: 25, lineHeight: 175, letterSpacing: 0, paragraphSpacing: 18, padding: 80, radius: 7, border: "none", paper: "plain", titleRule: "double" },
-    warm: { template: "warm", ratio: "1:1", layout: "quote", background: "warm", accent: "rust", font: "serif", fontSize: 25, lineHeight: 185, letterSpacing: 0, paragraphSpacing: 18, padding: 72, radius: 20, border: "line", paper: "plain", titleRule: "none" },
-    grid: { template: "grid", ratio: "1:1", layout: "title", background: "white", accent: "red", font: "sans", fontSize: 24, lineHeight: 175, letterSpacing: 5, paragraphSpacing: 16, padding: 76, radius: 0, border: "none", paper: "plain", titleRule: "thin" },
+    memo: { template: "memo", ratio: "1:1", layout: "quote", background: "paper", accent: "rust", font: "serif", fontSize: 25, lineHeight: 180, letterSpacing: 0, paragraphSpacing: 17, padding: 74, radius: 27, border: "line", paper: "plain", titleRule: "none" , titleScale: 175, align: "left" },
+    ruled: { template: "ruled", ratio: "1:1", layout: "title", background: "white", accent: "blue", font: "sans", fontSize: 24, lineHeight: 190, letterSpacing: 0, paragraphSpacing: 14, padding: 68, radius: 17, border: "card", paper: "ruled", titleRule: "none" , titleScale: 175, align: "left" },
+    bulletin: { template: "bulletin", ratio: "1:1", layout: "badge", background: "dark", accent: "yellow", font: "sans", fontSize: 24, lineHeight: 165, letterSpacing: 1, paragraphSpacing: 20, padding: 64, radius: 14, border: "none", paper: "plain", titleRule: "thick" , titleScale: 165, align: "left" },
+    magazine: { template: "magazine", ratio: "1:1", layout: "title", background: "white", accent: "rust", font: "serif", fontSize: 25, lineHeight: 175, letterSpacing: 0, paragraphSpacing: 18, padding: 80, radius: 7, border: "none", paper: "plain", titleRule: "double" , titleScale: 190, align: "left" },
+    warm: { template: "warm", ratio: "1:1", layout: "quote", background: "warm", accent: "rust", font: "serif", fontSize: 25, lineHeight: 185, letterSpacing: 0, paragraphSpacing: 18, padding: 72, radius: 20, border: "line", paper: "plain", titleRule: "none" , titleScale: 175, align: "left" },
+    grid: { template: "grid", ratio: "1:1", layout: "title", background: "white", accent: "red", font: "sans", fontSize: 24, lineHeight: 175, letterSpacing: 5, paragraphSpacing: 16, padding: 76, radius: 0, border: "none", paper: "plain", titleRule: "thin" , titleScale: 160, align: "left" },
   };
   const RATIO_SIZES = Object.freeze({
     "1:1": Object.freeze([1080, 1080]), "3:4": Object.freeze([1080, 1440]), "4:3": Object.freeze([1080, 810]),
@@ -129,7 +129,7 @@
     const valid = {
       template: Object.keys(TEMPLATES), layout: ["title", "quote", "badge"], background: ["paper", "white", "warm", "yellow", "dark"],
       font: ["sans", "serif", "mono"], border: ["none", "line", "card"], accent: ["rust", "blue", "green", "red", "yellow"],
-      paper: ["plain", "ruled", "ringed"], titleRule: ["none", "thin", "double", "thick"],
+      paper: ["plain", "ruled", "ringed"], titleRule: ["none", "thin", "double", "thick"], align: ["left", "center"],
       ratio: ["auto", ...Object.keys(RATIO_SIZES), "custom"], mode: ["long", "paged"], sourceMode: ["document", "book"],
     };
     if (normalized.sourceMode === "hidden") {
@@ -139,6 +139,7 @@
     for (const [key, choices] of Object.entries(valid)) {
       if (!choices.includes(normalized[key])) normalized[key] = key === "ratio" ? "1:1" : (TEMPLATES[template][key] ?? base[key]);
     }
+    normalized.titleScale = Math.min(220, Math.max(120, Number(normalized.titleScale) || 175));
     normalized.customWidth = Math.min(2400, Math.max(600, Number(normalized.customWidth) || 1080));
     normalized.customHeight = Math.min(2400, Math.max(600, Number(normalized.customHeight) || 1080));
     normalized.scale = [1, 2].includes(Number(normalized.scale)) ? Number(normalized.scale) : Number(base.scale) || 1;

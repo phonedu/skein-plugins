@@ -33,7 +33,7 @@ test("card variables include inline spacing and typography settings", () => {
     padding: 44, radius: 16, fontSize: 15, lineHeight: 180, letterSpacing: 25, paragraphSpacing: 10,
   });
   assert.deepEqual(calls, [
-    ["--card-padding", "44px"], ["--card-radius", "16px"], ["--card-font-size", "15px"],
+    ["--card-padding", "44px"], ["--card-radius", "16px"], ["--card-font-size", "15px"], ["--card-title-ratio", "1.75"],
     ["--card-line-height", "1.8"], ["--card-letter-spacing", "0.25em"], ["--card-paragraph-gap", "10px"],
   ]);
 });

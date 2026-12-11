@@ -1,7 +1,7 @@
 {
   "id": "skein.share-card",
   "name": "%name%",
-  "version": "1.3.2",
+  "version": "1.4.0",
   "publisher": "skein",
   "description": "%description%",
   "license": "MIT",
@@ -158,7 +158,13 @@
       "avatarReadFailed": "Could not read that picture",
       "avatarPick": "Choose picture…",
       "avatarClear": "Remove avatar",
-      "avatarUseNote": "Use this note's picture"
+      "avatarUseNote": "Use this note's picture",
+      "size": "Size",
+      "layoutGroup": "Layout",
+      "align": "Alignment",
+      "alignLeft": "Left",
+      "alignCenter": "Center",
+      "titleSize": "Title size"
     },
     "zh": {
       "name": "分享卡片",
@@ -272,7 +278,13 @@
       "avatarReadFailed": "读不到这张图片",
       "avatarPick": "选择图片…",
       "avatarClear": "移除头像",
-      "avatarUseNote": "用本文档的头像"
+      "avatarUseNote": "用本文档的头像",
+      "size": "尺寸",
+      "layoutGroup": "版式",
+      "align": "对齐",
+      "alignLeft": "左对齐",
+      "alignCenter": "居中",
+      "titleSize": "标题字号"
     },
     "zh-Hant": {
       "name": "分享卡片",
@@ -386,7 +398,13 @@
       "avatarReadFailed": "讀不到這張圖片",
       "avatarPick": "選擇圖片…",
       "avatarClear": "移除頭像",
-      "avatarUseNote": "用本文件的頭像"
+      "avatarUseNote": "用本文件的頭像",
+      "size": "尺寸",
+      "layoutGroup": "版式",
+      "align": "對齊",
+      "alignLeft": "左對齊",
+      "alignCenter": "置中",
+      "titleSize": "標題字號"
     },
     "ja": {
       "name": "共有カード",
@@ -500,7 +518,13 @@
       "avatarReadFailed": "画像を読み込めません",
       "avatarPick": "画像を選択…",
       "avatarClear": "アバターを削除",
-      "avatarUseNote": "この文書の画像を使う"
+      "avatarUseNote": "この文書の画像を使う",
+      "size": "サイズ",
+      "layoutGroup": "レイアウト",
+      "align": "配置",
+      "alignLeft": "左揃え",
+      "alignCenter": "中央",
+      "titleSize": "見出しサイズ"
     },
     "ko": {
       "name": "공유 카드",
@@ -614,7 +638,13 @@
       "avatarReadFailed": "사진을 읽을 수 없습니다",
       "avatarPick": "사진 선택…",
       "avatarClear": "아바타 제거",
-      "avatarUseNote": "이 문서의 사진 사용"
+      "avatarUseNote": "이 문서의 사진 사용",
+      "size": "크기",
+      "layoutGroup": "배치",
+      "align": "정렬",
+      "alignLeft": "왼쪽",
+      "alignCenter": "가운데",
+      "titleSize": "제목 크기"
     },
     "es": {
       "name": "Tarjeta para compartir",
@@ -728,7 +758,13 @@
       "avatarReadFailed": "No se pudo leer esa imagen",
       "avatarPick": "Elegir imagen…",
       "avatarClear": "Quitar avatar",
-      "avatarUseNote": "Usar la imagen de esta nota"
+      "avatarUseNote": "Usar la imagen de esta nota",
+      "size": "Tamaño",
+      "layoutGroup": "Diseño",
+      "align": "Alineación",
+      "alignLeft": "Izquierda",
+      "alignCenter": "Centro",
+      "titleSize": "Tamaño del título"
     },
     "fr": {
       "name": "Carte à partager",
@@ -842,7 +878,13 @@
       "avatarReadFailed": "Impossible de lire cette image",
       "avatarPick": "Choisir une image…",
       "avatarClear": "Retirer l'avatar",
-      "avatarUseNote": "Utiliser l'image de cette note"
+      "avatarUseNote": "Utiliser l'image de cette note",
+      "size": "Taille",
+      "layoutGroup": "Mise en page",
+      "align": "Alignement",
+      "alignLeft": "Gauche",
+      "alignCenter": "Centré",
+      "titleSize": "Taille du titre"
     },
     "de": {
       "name": "Teilbare Karte",
@@ -956,7 +998,13 @@
       "avatarReadFailed": "Bild konnte nicht gelesen werden",
       "avatarPick": "Bild wählen…",
       "avatarClear": "Avatar entfernen",
-      "avatarUseNote": "Bild dieser Notiz verwenden"
+      "avatarUseNote": "Bild dieser Notiz verwenden",
+      "size": "Größe",
+      "layoutGroup": "Layout",
+      "align": "Ausrichtung",
+      "alignLeft": "Links",
+      "alignCenter": "Mitte",
+      "titleSize": "Titelgröße"
     },
     "ru": {
       "name": "Карточка для публикации",
@@ -1070,7 +1118,13 @@
       "avatarReadFailed": "Не удалось прочитать изображение",
       "avatarPick": "Выбрать изображение…",
       "avatarClear": "Убрать аватар",
-      "avatarUseNote": "Использовать изображение заметки"
+      "avatarUseNote": "Использовать изображение заметки",
+      "size": "Размер",
+      "layoutGroup": "Макет",
+      "align": "Выравнивание",
+      "alignLeft": "Слева",
+      "alignCenter": "По центру",
+      "titleSize": "Размер заголовка"
     },
     "pt": {
       "name": "Cartão para partilhar",
@@ -1184,7 +1238,13 @@
       "avatarReadFailed": "Não foi possível ler a imagem",
       "avatarPick": "Escolher imagem…",
       "avatarClear": "Remover avatar",
-      "avatarUseNote": "Usar a imagem desta nota"
+      "avatarUseNote": "Usar a imagem desta nota",
+      "size": "Tamanho",
+      "layoutGroup": "Layout",
+      "align": "Alinhamento",
+      "alignLeft": "Esquerda",
+      "alignCenter": "Centro",
+      "titleSize": "Tamanho do título"
     }
   },
   "activationEvents": [
